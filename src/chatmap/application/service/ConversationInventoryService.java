@@ -1,6 +1,5 @@
 package chatmap.application.service;
 
-import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashMap;
@@ -25,7 +24,7 @@ public final class ConversationInventoryService {
         this.chats = chats;
     }
 
-    public ConversationInventory inventory() throws SQLException {
+    public ConversationInventory inventory() {
         List<ProviderDiscovery> discoveries = new ArrayList<>();
         List<ConversationCandidate> allCandidates = new ArrayList<>();
         for (ChatProvider provider : providers) {

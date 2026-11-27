@@ -1,6 +1,5 @@
 package chatmap.application.port.persistence;
 
-import java.sql.SQLException;
 import java.util.List;
 import java.util.Optional;
 
@@ -13,30 +12,29 @@ import chatmap.domain.WorkerSession;
 
 /** Persistence operations for the worker-lifecycle continuity experiment. */
 public interface WorkerLifecycleStore {
-    WorkerAssignment insertAssignment(WorkerAssignment assignment) throws SQLException;
+    WorkerAssignment insertAssignment(WorkerAssignment assignment);
 
-    WorkerSession insertSession(WorkerSession session) throws SQLException;
+    WorkerSession insertSession(WorkerSession session);
 
-    WorkerLifecycleEvent insertEvent(WorkerLifecycleEvent event) throws SQLException;
+    WorkerLifecycleEvent insertEvent(WorkerLifecycleEvent event);
 
-    WorkerSession updateSessionState(long sessionId, WorkerLifecycleState state, String updatedAt)
-            throws SQLException;
+    WorkerSession updateSessionState(long sessionId, WorkerLifecycleState state, String updatedAt);
 
-    WorkerArtifact insertArtifact(WorkerArtifact artifact) throws SQLException;
+    WorkerArtifact insertArtifact(WorkerArtifact artifact);
 
-    WorkerSemanticHandoff insertHandoff(WorkerSemanticHandoff handoff) throws SQLException;
+    WorkerSemanticHandoff insertHandoff(WorkerSemanticHandoff handoff);
 
-    Optional<WorkerAssignment> findAssignment(long assignmentId) throws SQLException;
+    Optional<WorkerAssignment> findAssignment(long assignmentId);
 
-    Optional<WorkerSession> findSession(long sessionId) throws SQLException;
+    Optional<WorkerSession> findSession(long sessionId);
 
-    Optional<WorkerSession> findSessionByAssignment(long assignmentId) throws SQLException;
+    Optional<WorkerSession> findSessionByAssignment(long assignmentId);
 
-    List<WorkerLifecycleEvent> findEvents(long sessionId) throws SQLException;
+    List<WorkerLifecycleEvent> findEvents(long sessionId);
 
-    List<WorkerArtifact> findArtifacts(long sessionId) throws SQLException;
+    List<WorkerArtifact> findArtifacts(long sessionId);
 
-    Optional<WorkerSemanticHandoff> findHandoff(long sessionId) throws SQLException;
+    Optional<WorkerSemanticHandoff> findHandoff(long sessionId);
 
-    List<WorkerAssignment> findSuccessorAssignments(long predecessorSessionId) throws SQLException;
+    List<WorkerAssignment> findSuccessorAssignments(long predecessorSessionId);
 }

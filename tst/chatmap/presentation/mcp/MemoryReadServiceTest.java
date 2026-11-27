@@ -141,7 +141,7 @@ class MemoryReadServiceTest {
     void missingProjectFailsAtStartup(@TempDir Path directory) throws Exception {
         McpSyntheticFixture.Fixture fixture = McpSyntheticFixture.create(directory);
 
-        assertThrows(java.sql.SQLException.class,
+        assertThrows(chatmap.application.port.persistence.StorageException.class,
                 () -> ReadOnlyMcpRuntime.open(fixture.home(), 999, fixture.projectRoot()));
     }
 

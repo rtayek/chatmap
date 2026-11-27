@@ -1,6 +1,5 @@
 package chatmap.presentation.cli;
 
-import java.sql.SQLException;
 import java.util.List;
 import java.util.Map;
 
@@ -14,6 +13,7 @@ import chatmap.domain.ConversationCandidate;
 import chatmap.application.model.ImportedChat;
 import chatmap.application.service.ImportService;
 import chatmap.app.ServiceGraph;
+import chatmap.application.port.persistence.StorageException;
 
 /**
  * Imports every chat discoverable from the configured providers (all six by
@@ -96,7 +96,7 @@ public final class ImportAllChatsCli {
                 Map<String, Long> alreadyImported;
                 try {
                     alreadyImported = services.chats().findImportedIdsByExternalIdentity(candidates);
-                } catch (SQLException e) {
+                } catch (StorageException e) {
                     System.out.println("  failed to check already-imported chats: " + e.getMessage());
                     continue;
                 }

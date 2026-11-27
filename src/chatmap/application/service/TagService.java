@@ -1,6 +1,5 @@
 package chatmap.application.service;
 
-import java.sql.SQLException;
 import java.util.List;
 import java.util.Optional;
 
@@ -20,43 +19,43 @@ public final class TagService {
         this.chats = chats;
     }
 
-    public Tag create(Tag tag) throws SQLException {
+    public Tag create(Tag tag) {
         return tags.insert(tag);
     }
 
-    public Optional<Tag> findById(long tagId) throws SQLException {
+    public Optional<Tag> findById(long tagId) {
         return tags.findById(tagId);
     }
 
-    public Optional<Tag> findByName(String name) throws SQLException {
+    public Optional<Tag> findByName(String name) {
         return tags.findByName(name);
     }
 
-    public List<Tag> listAll() throws SQLException {
+    public List<Tag> listAll() {
         return tags.findAll();
     }
 
-    public void update(Tag tag) throws SQLException {
+    public void update(Tag tag) {
         tags.update(tag);
     }
 
-    public void delete(long tagId) throws SQLException {
+    public void delete(long tagId) {
         tags.delete(tagId);
     }
 
-    public void addToChat(long chatId, long tagId) throws SQLException {
+    public void addToChat(long chatId, long tagId) {
         tags.assignToChat(chatId, tagId);
     }
 
-    public void removeFromChat(long chatId, long tagId) throws SQLException {
+    public void removeFromChat(long chatId, long tagId) {
         tags.removeFromChat(chatId, tagId);
     }
 
-    public List<Tag> listForChat(long chatId) throws SQLException {
+    public List<Tag> listForChat(long chatId) {
         return tags.findByChat(chatId);
     }
 
-    public List<Chat> listChats(long tagId) throws SQLException {
+    public List<Chat> listChats(long tagId) {
         return chats.findByTag(tagId);
     }
 }

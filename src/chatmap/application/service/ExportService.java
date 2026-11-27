@@ -4,7 +4,6 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -50,7 +49,7 @@ public final class ExportService {
     }
 
     /** Loads a chat and its messages as a single consistent snapshot. */
-    public Optional<ChatExportModel> loadChat(long chatId) throws SQLException {
+    public Optional<ChatExportModel> loadChat(long chatId) {
         return chats.transactions().inTransaction(() -> {
             Optional<Chat> chat = chats.findById(chatId);
             if (chat.isEmpty()) {
@@ -60,7 +59,7 @@ public final class ExportService {
         });
     }
 
-    public Optional<String> exportChatMarkdown(long chatId) throws SQLException {
+    public Optional<String> exportChatMarkdown(long chatId) {
         Optional<ChatExportModel> model = loadChat(chatId);
         if (model.isEmpty()) {
             return Optional.empty();
@@ -68,7 +67,7 @@ public final class ExportService {
         return Optional.of(chatFormatter.format(model.get()));
     }
 
-    public boolean writeChatMarkdown(long chatId, Path outputPath) throws SQLException, IOException {
+    public boolean writeChatMarkdown(long chatId, Path outputPath) throws IOException {
         Optional<String> markdown = exportChatMarkdown(chatId);
         if (markdown.isEmpty()) {
             return false;
@@ -84,7 +83,7 @@ public final class ExportService {
      * from this project mid-export) could produce a torn handoff; design.md
      * calls this export "deterministic," which only holds if it's atomic.
      */
-    public Optional<ProjectHandoffModel> loadProjectHandoff(long projectId, String exportedAt) throws SQLException {
+    public Optional<ProjectHandoffModel> loadProjectHandoff(long projectId, String exportedAt) {
         return chats.transactions().inTransaction(() -> {
             Optional<Project> project = projects.findById(projectId);
             if (project.isEmpty()) {
@@ -108,7 +107,7 @@ public final class ExportService {
         });
     }
 
-    public Optional<String> exportProjectHandoff(long projectId, String exportedAt) throws SQLException {
+    public Optional<String> exportProjectHandoff(long projectId, String exportedAt) {
         Optional<ProjectHandoffModel> model = loadProjectHandoff(projectId, exportedAt);
         if (model.isEmpty()) {
             return Optional.empty();
@@ -117,7 +116,7 @@ public final class ExportService {
     }
 
     public boolean writeProjectHandoff(long projectId, String exportedAt, Path outputPath)
-            throws SQLException, IOException {
+            throws IOException {
         Optional<String> markdown = exportProjectHandoff(projectId, exportedAt);
         if (markdown.isEmpty()) {
             return false;

@@ -1,6 +1,5 @@
 package chatmap.application.service;
 
-import java.sql.SQLException;
 import java.util.List;
 import java.util.Optional;
 
@@ -54,7 +53,7 @@ public final class LiveChatFetchService {
         this.chats = chats;
     }
 
-    public Resolution resolve(Long requestedChatId) throws SQLException, NoChatAvailableException {
+    public Resolution resolve(Long requestedChatId) throws NoChatAvailableException {
         if (requestedChatId != null) {
             return new Resolution(requestedChatId, "requested chat " + requestedChatId);
         }
@@ -86,7 +85,7 @@ public final class LiveChatFetchService {
      * The local fallback: the most recently imported chat.
      * Delegates to {@link ChatStore#findMostRecent()} for an O(1) query.
      */
-    public Optional<Chat> mostRecentChat() throws SQLException {
+    public Optional<Chat> mostRecentChat() {
         return chats.findMostRecent();
     }
 }

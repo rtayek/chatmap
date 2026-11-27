@@ -2,7 +2,6 @@ package chatmap.application.service;
 
 import java.io.IOException;
 import java.nio.file.Path;
-import java.sql.SQLException;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -11,6 +10,7 @@ import java.util.Optional;
 
 import chatmap.application.port.persistence.ChatStore;
 import chatmap.application.port.persistence.MessageStore;
+import chatmap.application.port.persistence.StorageConflictException;
 import chatmap.application.port.persistence.TransactionManager;
 import chatmap.application.port.importing.ConversationFileReader;
 import chatmap.domain.Chat;
@@ -55,7 +55,7 @@ public final class ImportService {
         this.fileReader = fileReader;
     }
 
-    public Chat importFile(Path file) throws IOException, SQLException {
+    public Chat importFile(Path file) throws IOException {
         if (fileReader == null) {
             throw new IllegalStateException("No conversation file reader is configured");
         }
@@ -71,7 +71,7 @@ public final class ImportService {
         return firstStored;
     }
 
-    public PersistResult persist(ImportedChat imported) throws SQLException {
+    public PersistResult persist(ImportedChat imported) {
         return transactions.inTransaction(() -> persistInTransaction(imported));
     }
 
@@ -85,20 +85,20 @@ public final class ImportService {
      * turn by turn. Creates a new chat via {@link #persist} if none exists
      * yet for that identity.
      */
-    public PersistResult appendToConversation(Chat chatTemplate, List<Message> newMessages) throws SQLException {
+    public PersistResult appendToConversation(Chat chatTemplate, List<Message> newMessages) {
         return transactions.inTransaction(() -> appendInTransaction(chatTemplate, newMessages));
     }
 
-    public PersistResult appendToChat(long chatId, List<Message> newMessages) throws SQLException {
+    public PersistResult appendToChat(long chatId, List<Message> newMessages) {
         return transactions.inTransaction(() -> appendToStoredChatInTransaction(chatId, newMessages));
     }
 
-    public List<String> listPromptSessions(ModelTarget target) throws SQLException {
+    public List<String> listPromptSessions(ModelTarget target) {
         Objects.requireNonNull(target, "target");
         return chats.findPromptSessions(target.channel().name(), target.id());
     }
 
-    private PersistResult appendInTransaction(Chat chatTemplate, List<Message> newMessages) throws SQLException {
+    private PersistResult appendInTransaction(Chat chatTemplate, List<Message> newMessages) {
         Optional<Chat> existing = existingConversation(chatTemplate);
         if (existing.isEmpty()) {
             return persistInTransaction(new ImportedChat(chatTemplate, newMessages));
@@ -107,7 +107,7 @@ public final class ImportService {
         return appendToStoredChatInTransaction(existing.get().id(), newMessages);
     }
 
-    private PersistResult appendToStoredChatInTransaction(long chatId, List<Message> newMessages) throws SQLException {
+    private PersistResult appendToStoredChatInTransaction(long chatId, List<Message> newMessages) {
         Chat stored = chats.findById(chatId)
                 .orElseThrow(() -> new IllegalArgumentException("Unknown chat id: " + chatId));
         int nextSequence = messages.findByChat(stored.id()).stream().mapToInt(Message::sequence).max().orElse(-1) + 1;
@@ -125,7 +125,7 @@ public final class ImportService {
         return new PersistResult(updated, Outcome.updated);
     }
 
-    private Optional<Chat> existingConversation(Chat chatTemplate) throws SQLException {
+    private Optional<Chat> existingConversation(Chat chatTemplate) {
         if (chatTemplate.providerSessionId() != null && !chatTemplate.providerSessionId().isBlank()) {
             if (chatTemplate.projectId() != null && chatTemplate.projectId() > 0) {
                 return chats.findByPromptSession(chatTemplate.projectId(), chatTemplate.channelId(),
@@ -139,7 +139,7 @@ public final class ImportService {
         return chats.findByExternalIdentity(chatTemplate.source(), externalConversationId);
     }
 
-    private PersistResult persistInTransaction(ImportedChat imported) throws SQLException {
+    private PersistResult persistInTransaction(ImportedChat imported) {
         String transcriptHash = ChatContentHasher.hash(imported.messages());
         Chat incoming = withComputedImportMetadata(imported.chat(), transcriptHash);
 
@@ -159,42 +159,36 @@ public final class ImportService {
             Chat storedChat = chats.insert(incoming);
             insertMessages(storedChat.id(), imported.messages());
             return new PersistResult(storedChat, Outcome.inserted);
-        } catch (SQLException e) {
-            if (!chats.isUniqueConstraintError(e)) {
-                throw e;
-            }
+        } catch (StorageConflictException failure) {
             // chatsContentHashIndex backstop: another writer (e.g. ChatConsolidatorCli
             // running alongside the GUI, a separate process with its own serialized
             // executor) inserted the same (source, contentHash) between our check above
             // and this insert. Treat it the same as if we'd found it there.
-            Chat winner = chats.findBySourceAndContentHash(incoming.source(), transcriptHash).orElseThrow(() -> e);
+            Chat winner = chats.findBySourceAndContentHash(incoming.source(), transcriptHash)
+                    .orElseThrow(() -> failure);
             return unchangedResult(winner, incoming, transcriptHash);
         }
     }
 
-    private PersistResult unchangedResult(Chat existing, Chat incoming, String transcriptHash) throws SQLException {
+    private PersistResult unchangedResult(Chat existing, Chat incoming, String transcriptHash) {
         Chat updated = chats.updateImportMetadata(existing.id(), incoming.title(), incoming.sourceUri(),
                 transcriptHash, incoming.sourceUpdatedAt(), incoming.lastImportedAt());
         return new PersistResult(updated, Outcome.unchanged);
     }
 
-    private PersistResult persistWithExternalIdentity(Chat incoming, List<Message> incomingMessages)
-            throws SQLException {
+    private PersistResult persistWithExternalIdentity(Chat incoming, List<Message> incomingMessages) {
         var existing = chats.findByExternalIdentity(incoming.source(), incoming.externalConversationId());
         if (existing.isEmpty()) {
             try {
                 Chat storedChat = chats.insert(incoming);
                 insertMessages(storedChat.id(), incomingMessages);
                 return new PersistResult(storedChat, Outcome.inserted);
-            } catch (SQLException e) {
-                if (!chats.isUniqueConstraintError(e)) {
-                    throw e;
-                }
+            } catch (StorageConflictException failure) {
                 // chatsExternalIdentityIndex backstop: another writer won this identity
                 // between our check above and this insert. Fall back to it, same as the
                 // "already exists" branch below.
                 existing = Optional.of(chats.findByExternalIdentity(incoming.source(), incoming.externalConversationId())
-                        .orElseThrow(() -> e));
+                        .orElseThrow(() -> failure));
             }
         }
 
@@ -213,7 +207,7 @@ public final class ImportService {
         return new PersistResult(chats.findById(stored.id()).orElseThrow(), Outcome.updated);
     }
 
-    private void insertMessages(long chatId, List<Message> incomingMessages) throws SQLException {
+    private void insertMessages(long chatId, List<Message> incomingMessages) {
         if (incomingMessages.isEmpty()) {
             return;
         }

@@ -166,7 +166,8 @@ class SummaryServiceTest {
                     """);
         }
 
-        org.junit.jupiter.api.Assertions.assertThrows(java.sql.SQLException.class,
+        org.junit.jupiter.api.Assertions.assertThrows(
+                chatmap.application.port.persistence.StorageException.class,
                 () -> service.summarize(chat.id()));
 
         assertTrue(summaries.findLatestStoredForChat(chat.id()).isEmpty());

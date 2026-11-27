@@ -8,7 +8,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.sql.Connection;
 import java.time.Duration;
 import java.util.EnumMap;
 import java.util.List;
@@ -34,6 +33,7 @@ import chatmap.domain.MessageRole;
 import chatmap.domain.Source;
 import chatmap.application.model.ImportedChat;
 import chatmap.infrastructure.persistence.sqlite.Database;
+import chatmap.infrastructure.persistence.sqlite.SqlitePersistence;
 
 class ServiceGraphTest {
 
@@ -42,8 +42,8 @@ class ServiceGraphTest {
 
     @Test
     void defaultGraphDoesNotConfigureOptionalLiveProvidersOrSummaryBackend() throws Exception {
-        try (Connection connection = new Database("jdbc:sqlite::memory:").openAndInitialize();
-                ServiceGraph graph = ServiceGraph.create(connection, paths())) {
+        try (ServiceGraph graph = ServiceGraph.create(
+                new SqlitePersistence(new Database("jdbc:sqlite::memory:").openAndInitialize()), paths())) {
             Chat stored = graph.chats().insert(Chat.builder()
                                                        .id(0)
                                                        .projectId(null)
@@ -88,9 +88,8 @@ class ServiceGraphTest {
             }
         };
 
-        try (Connection connection = new Database("jdbc:sqlite::memory:").openAndInitialize();
-                ServiceGraph graph = ServiceGraph.create(
-                        connection,
+        try (ServiceGraph graph = ServiceGraph.create(
+                        new SqlitePersistence(new Database("jdbc:sqlite::memory:").openAndInitialize()),
                         new ServiceGraph.Integrations(List.of(provider), request -> {
                             throw new AssertionError("summary backend should not run");
                         }),
@@ -103,8 +102,8 @@ class ServiceGraphTest {
 
     @Test
     void promptServiceIsProvidedByServiceGraph() throws Exception {
-        try (Connection connection = new Database("jdbc:sqlite::memory:").openAndInitialize();
-                ServiceGraph graph = ServiceGraph.create(connection, paths())) {
+        try (ServiceGraph graph = ServiceGraph.create(
+                new SqlitePersistence(new Database("jdbc:sqlite::memory:").openAndInitialize()), paths())) {
             org.junit.jupiter.api.Assertions.assertNotNull(graph.promptService());
             org.junit.jupiter.api.Assertions.assertNotNull(graph.workerLifecycleService());
         }
@@ -130,8 +129,9 @@ class ServiceGraphTest {
                     }
                 }));
 
-        try (Connection connection = new Database("jdbc:sqlite::memory:").openAndInitialize();
-                ServiceGraph graph = ServiceGraph.create(connection, integrations, paths)) {
+        try (ServiceGraph graph = ServiceGraph.create(
+                new SqlitePersistence(new Database("jdbc:sqlite::memory:").openAndInitialize()),
+                integrations, paths)) {
             PromptResult result = graph.promptService().submit("claude", "prompt");
 
             Path transcript = result.transcript().orElseThrow();

@@ -25,9 +25,17 @@ public final class WorkerLifecycleRepository implements WorkerLifecycleStore {
         this.conn = conn;
     }
 
+    private <T> T locked(SqliteStorage.SqlWork<T> work) {
+        return SqliteStorage.call(() -> {
+            synchronized (conn) {
+                return work.run();
+            }
+        });
+    }
+
     @Override
-    public WorkerAssignment insertAssignment(WorkerAssignment assignment) throws SQLException {
-        synchronized (conn) {
+    public WorkerAssignment insertAssignment(WorkerAssignment assignment) {
+        return locked(() -> {
             String sql = "INSERT INTO workerAssignments (predecessorSessionId, task, contextAndFiles, "
                     + "availableTools, constraintsAndPermissions, definitionOfDone, escalationBehavior, createdAt) "
                     + "VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
@@ -43,12 +51,12 @@ public final class WorkerLifecycleRepository implements WorkerLifecycleStore {
                 ps.executeUpdate();
                 return withId(assignment, generatedId(ps));
             }
-        }
+        });
     }
 
     @Override
-    public WorkerSession insertSession(WorkerSession session) throws SQLException {
-        synchronized (conn) {
+    public WorkerSession insertSession(WorkerSession session) {
+        return locked(() -> {
             String sql = "INSERT INTO workerSessions (assignmentId, workerIdentity, lifecycleState, "
                     + "createdAt, updatedAt) VALUES (?, ?, ?, ?, ?)";
             try (PreparedStatement ps = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
@@ -60,12 +68,12 @@ public final class WorkerLifecycleRepository implements WorkerLifecycleStore {
                 ps.executeUpdate();
                 return withId(session, generatedId(ps));
             }
-        }
+        });
     }
 
     @Override
-    public WorkerLifecycleEvent insertEvent(WorkerLifecycleEvent event) throws SQLException {
-        synchronized (conn) {
+    public WorkerLifecycleEvent insertEvent(WorkerLifecycleEvent event) {
+        return locked(() -> {
             String sql = "INSERT INTO workerLifecycleEvents (sessionId, fromState, toState, question, "
                     + "reason, partialWork, createdAt) VALUES (?, ?, ?, ?, ?, ?, ?)";
             try (PreparedStatement ps = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
@@ -79,13 +87,12 @@ public final class WorkerLifecycleRepository implements WorkerLifecycleStore {
                 ps.executeUpdate();
                 return withId(event, generatedId(ps));
             }
-        }
+        });
     }
 
     @Override
-    public WorkerSession updateSessionState(long sessionId, WorkerLifecycleState state, String updatedAt)
-            throws SQLException {
-        synchronized (conn) {
+    public WorkerSession updateSessionState(long sessionId, WorkerLifecycleState state, String updatedAt) {
+        return locked(() -> {
             try (PreparedStatement ps = conn.prepareStatement(
                     "UPDATE workerSessions SET lifecycleState = ?, updatedAt = ? WHERE id = ?")) {
                 ps.setString(1, state.name());
@@ -94,12 +101,12 @@ public final class WorkerLifecycleRepository implements WorkerLifecycleStore {
                 ps.executeUpdate();
             }
             return findSession(sessionId).orElseThrow(() -> new SQLException("Unknown worker session: " + sessionId));
-        }
+        });
     }
 
     @Override
-    public WorkerArtifact insertArtifact(WorkerArtifact artifact) throws SQLException {
-        synchronized (conn) {
+    public WorkerArtifact insertArtifact(WorkerArtifact artifact) {
+        return locked(() -> {
             String sql = "INSERT INTO workerArtifacts (sessionId, label, location, description, createdAt) "
                     + "VALUES (?, ?, ?, ?, ?)";
             try (PreparedStatement ps = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
@@ -111,12 +118,12 @@ public final class WorkerLifecycleRepository implements WorkerLifecycleStore {
                 ps.executeUpdate();
                 return withId(artifact, generatedId(ps));
             }
-        }
+        });
     }
 
     @Override
-    public WorkerSemanticHandoff insertHandoff(WorkerSemanticHandoff handoff) throws SQLException {
-        synchronized (conn) {
+    public WorkerSemanticHandoff insertHandoff(WorkerSemanticHandoff handoff) {
+        return locked(() -> {
             String sql = "INSERT INTO workerSemanticHandoffs (sessionId, workCompleted, decisionsAndReasons, "
                     + "artifactsAndLocations, unresolvedProblems, requiredUserDecisions, recommendedNextAction, "
                     + "successorTask, successorContextAndFiles, successorAvailableTools, "
@@ -140,36 +147,36 @@ public final class WorkerLifecycleRepository implements WorkerLifecycleStore {
                 ps.executeUpdate();
                 return withId(handoff, generatedId(ps));
             }
-        }
+        });
     }
 
     @Override
-    public Optional<WorkerAssignment> findAssignment(long assignmentId) throws SQLException {
-        synchronized (conn) {
+    public Optional<WorkerAssignment> findAssignment(long assignmentId) {
+        return locked(() -> {
             try (PreparedStatement ps = conn.prepareStatement(selectAssignment() + " WHERE id = ?")) {
                 ps.setLong(1, assignmentId);
                 try (ResultSet rs = ps.executeQuery()) {
                     return rs.next() ? Optional.of(readAssignment(rs)) : Optional.empty();
                 }
             }
-        }
+        });
     }
 
     @Override
-    public Optional<WorkerSession> findSession(long sessionId) throws SQLException {
-        synchronized (conn) {
+    public Optional<WorkerSession> findSession(long sessionId) {
+        return locked(() -> {
             try (PreparedStatement ps = conn.prepareStatement(selectSession() + " WHERE id = ?")) {
                 ps.setLong(1, sessionId);
                 try (ResultSet rs = ps.executeQuery()) {
                     return rs.next() ? Optional.of(readSession(rs)) : Optional.empty();
                 }
             }
-        }
+        });
     }
 
     @Override
-    public Optional<WorkerSession> findSessionByAssignment(long assignmentId) throws SQLException {
-        synchronized (conn) {
+    public Optional<WorkerSession> findSessionByAssignment(long assignmentId) {
+        return locked(() -> {
             try (PreparedStatement ps = conn.prepareStatement(selectSession()
                     + " WHERE assignmentId = ? ORDER BY id DESC LIMIT 1")) {
                 ps.setLong(1, assignmentId);
@@ -177,12 +184,12 @@ public final class WorkerLifecycleRepository implements WorkerLifecycleStore {
                     return rs.next() ? Optional.of(readSession(rs)) : Optional.empty();
                 }
             }
-        }
+        });
     }
 
     @Override
-    public List<WorkerLifecycleEvent> findEvents(long sessionId) throws SQLException {
-        synchronized (conn) {
+    public List<WorkerLifecycleEvent> findEvents(long sessionId) {
+        return locked(() -> {
             try (PreparedStatement ps = conn.prepareStatement(selectEvent() + " WHERE sessionId = ? ORDER BY id")) {
                 ps.setLong(1, sessionId);
                 try (ResultSet rs = ps.executeQuery()) {
@@ -193,12 +200,12 @@ public final class WorkerLifecycleRepository implements WorkerLifecycleStore {
                     return events;
                 }
             }
-        }
+        });
     }
 
     @Override
-    public List<WorkerArtifact> findArtifacts(long sessionId) throws SQLException {
-        synchronized (conn) {
+    public List<WorkerArtifact> findArtifacts(long sessionId) {
+        return locked(() -> {
             try (PreparedStatement ps = conn.prepareStatement(selectArtifact() + " WHERE sessionId = ? ORDER BY id")) {
                 ps.setLong(1, sessionId);
                 try (ResultSet rs = ps.executeQuery()) {
@@ -209,24 +216,24 @@ public final class WorkerLifecycleRepository implements WorkerLifecycleStore {
                     return artifacts;
                 }
             }
-        }
+        });
     }
 
     @Override
-    public Optional<WorkerSemanticHandoff> findHandoff(long sessionId) throws SQLException {
-        synchronized (conn) {
+    public Optional<WorkerSemanticHandoff> findHandoff(long sessionId) {
+        return locked(() -> {
             try (PreparedStatement ps = conn.prepareStatement(selectHandoff() + " WHERE sessionId = ?")) {
                 ps.setLong(1, sessionId);
                 try (ResultSet rs = ps.executeQuery()) {
                     return rs.next() ? Optional.of(readHandoff(rs)) : Optional.empty();
                 }
             }
-        }
+        });
     }
 
     @Override
-    public List<WorkerAssignment> findSuccessorAssignments(long predecessorSessionId) throws SQLException {
-        synchronized (conn) {
+    public List<WorkerAssignment> findSuccessorAssignments(long predecessorSessionId) {
+        return locked(() -> {
             try (PreparedStatement ps = conn.prepareStatement(selectAssignment()
                     + " WHERE predecessorSessionId = ? ORDER BY id")) {
                 ps.setLong(1, predecessorSessionId);
@@ -238,7 +245,7 @@ public final class WorkerLifecycleRepository implements WorkerLifecycleStore {
                     return assignments;
                 }
             }
-        }
+        });
     }
 
     private static WorkerAssignment withId(WorkerAssignment assignment, long id) {

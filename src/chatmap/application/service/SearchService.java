@@ -1,6 +1,5 @@
 package chatmap.application.service;
 
-import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -19,21 +18,21 @@ public final class SearchService {
         this.search = search;
     }
 
-    public List<Chat> searchChats(String query) throws SQLException {
+    public List<Chat> searchChats(String query) {
         return searchChats(query, SearchOptions.none());
     }
 
-    public List<Chat> searchChats(String query, SearchOptions options) throws SQLException {
+    public List<Chat> searchChats(String query, SearchOptions options) {
         return searchResults(query, options).stream()
                 .map(SearchResult::chat)
                 .toList();
     }
 
-    public List<SearchResult> searchResults(String query) throws SQLException {
+    public List<SearchResult> searchResults(String query) {
         return searchResults(query, SearchOptions.none());
     }
 
-    public List<SearchResult> searchResults(String query, SearchOptions options) throws SQLException {
+    public List<SearchResult> searchResults(String query, SearchOptions options) {
         String trimmed = query == null ? "" : query.trim();
         if (trimmed.isEmpty()) {
             return search.listResults(options);

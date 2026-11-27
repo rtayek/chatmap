@@ -1,7 +1,6 @@
 package chatmap.application.service;
 
 import java.nio.file.Path;
-import java.sql.SQLException;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.Objects;
@@ -38,12 +37,12 @@ public final class PromptRouterService {
     }
 
     public PromptRoutingResult route(ProjectContext projectContext, ConversationContext conversationContext,
-            String prompt) throws SQLException {
+            String prompt) {
         return route(projectContext, conversationContext, prompt, null);
     }
 
     public PromptRoutingResult route(ProjectContext projectContext, ConversationContext conversationContext,
-            String prompt, Chat resumeChat) throws SQLException {
+            String prompt, Chat resumeChat) {
         Objects.requireNonNull(projectContext, "projectContext");
         Objects.requireNonNull(conversationContext, "conversationContext");
         Objects.requireNonNull(prompt, "prompt");
@@ -102,8 +101,7 @@ public final class PromptRouterService {
         return project.id();
     }
 
-    private PromptResult promptResult(ModelRoute route, String prompt, Project project, Chat resumeChat)
-            throws SQLException {
+    private PromptResult promptResult(ModelRoute route, String prompt, Project project, Chat resumeChat) {
         String sessionId = sessionId(resumeChat);
         if (resumeChat != null && sessionId == null) {
             return promptService.submitForExistingChat(route.target().id(), prompt, resumeChat.id());
@@ -119,7 +117,7 @@ public final class PromptRouterService {
         return resumeChat.providerSessionId();
     }
 
-    private Project resolveProject(ProjectContext projectContext, Instant started) throws SQLException {
+    private Project resolveProject(ProjectContext projectContext, Instant started) {
         if (projectContext.projectId() > 0) {
             return projectService.findById(projectContext.projectId())
                     .orElseThrow(() -> new IllegalArgumentException("Unknown project id: " + projectContext.projectId()));

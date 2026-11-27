@@ -6,7 +6,6 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.sql.Connection;
-import java.sql.SQLException;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
@@ -134,12 +133,8 @@ class ExportServiceTest {
         synchronized (conn) {
             CompletableFuture<ProjectHandoffModel> future = CompletableFuture.supplyAsync(() -> {
                 started.countDown();
-                try {
-                    return exportService.loadProjectHandoff(project.id(), "2026-08-10T01:00:00Z")
-                            .orElseThrow();
-                } catch (SQLException e) {
-                    throw new RuntimeException(e);
-                }
+                return exportService.loadProjectHandoff(project.id(), "2026-08-10T01:00:00Z")
+                        .orElseThrow();
             });
 
             assertTrue(started.await(2, TimeUnit.SECONDS));

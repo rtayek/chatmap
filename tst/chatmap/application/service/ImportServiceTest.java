@@ -25,6 +25,7 @@ import chatmap.domain.Project;
 import chatmap.domain.Source;
 import chatmap.domain.Tag;
 import chatmap.application.model.ImportedChat;
+import chatmap.application.port.persistence.StorageException;
 import chatmap.application.service.ImportService.Outcome;
 import chatmap.application.service.ImportService.PersistResult;
 import chatmap.infrastructure.persistence.sqlite.ChatRepository;
@@ -296,13 +297,13 @@ class ImportServiceTest {
 
     @Test
     void failedNewImportRollsBackChatMessagesAndFts() throws Exception {
-        // null text violates the messages.text NOT NULL constraint, forcing a SQLException.
+        // null text violates the messages.text NOT NULL constraint, forcing a storage failure.
         ImportedChat invalid = providerChatWithMessages(Source.chatGptWeb, "bad-new",
                 "https://chatgpt.com/c/bad-new", "Bad",
                 List.of(new Message(0, 0, MessageRole.user, "visible before failure", 0, null, null),
                         new Message(0, 0, MessageRole.unknown, null, 1, null, null)));
 
-        assertThrowsSql(() -> importService.persist(invalid));
+        assertThrowsStorage(() -> importService.persist(invalid));
 
         assertTrue(chats.findAll().isEmpty());
         assertTrue(messages.searchText("visible").isEmpty());
@@ -318,7 +319,7 @@ class ImportServiceTest {
                 List.of(new Message(0, 0, MessageRole.user, "replacement partial", 0, null, null),
                         new Message(0, 0, MessageRole.unknown, null, 1, null, null)));
 
-        assertThrowsSql(() -> importService.persist(invalidRefresh));
+        assertThrowsStorage(() -> importService.persist(invalidRefresh));
 
         Chat stored = chats.findById(first.id()).orElseThrow();
         assertEquals(originalHash, stored.contentHash());
@@ -365,7 +366,7 @@ class ImportServiceTest {
                     List.of(new Message(0, 0, MessageRole.user, "partial text", 0, null, null),
                             new Message(0, 0, MessageRole.unknown, null, 1, null, null)));
 
-            assertThrowsSql(() -> importService.persist(invalid));
+            assertThrowsStorage(() -> importService.persist(invalid));
             assertEquals(List.of(survivor), chats.findAll());
 
             conn.rollback();
@@ -404,8 +405,8 @@ class ImportServiceTest {
         return new ImportedChat(chat, messages);
     }
 
-    private static void assertThrowsSql(SqlRunnable runnable) {
-        org.junit.jupiter.api.Assertions.assertThrows(SQLException.class, runnable::run);
+    private static void assertThrowsStorage(SqlRunnable runnable) {
+        org.junit.jupiter.api.Assertions.assertThrows(StorageException.class, runnable::run);
     }
 
     @FunctionalInterface

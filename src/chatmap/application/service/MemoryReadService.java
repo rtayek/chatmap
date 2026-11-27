@@ -6,7 +6,6 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
-import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.Comparator;
@@ -34,7 +33,7 @@ public final class MemoryReadService {
         this.projectId = projectId;
     }
 
-    public SearchChatsResult searchChats(String query, Integer requestedLimit) throws SQLException {
+    public SearchChatsResult searchChats(String query, Integer requestedLimit) {
         String trimmed = requireQuery(query);
         int limit = boundedLimit(requestedLimit, defaultSearchLimit, maximumSearchLimit, "limit");
         List<SearchResult> matches = searchService.searchResults(
@@ -48,7 +47,7 @@ public final class MemoryReadService {
     }
 
     public ChatMessagesResult readChatMessages(long chatId, Integer requestedOffset,
-            Integer requestedLimit, String cursor) throws SQLException {
+            Integer requestedLimit, String cursor) {
         if (chatId <= 0) {
             throw new IllegalArgumentException("chatId must be positive");
         }

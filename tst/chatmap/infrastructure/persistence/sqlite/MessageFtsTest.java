@@ -121,7 +121,7 @@ class MessageFtsTest {
                     """);
         }
 
-        assertThrows(java.sql.SQLException.class, () -> chats.delete(chat.id()));
+        assertThrows(chatmap.application.port.persistence.StorageException.class, () -> chats.delete(chat.id()));
         assertTrue(chats.findById(chat.id()).isPresent());
         assertTrue(messages.findByChat(chat.id()).contains(message));
         assertFalse(messages.searchText("rollback").isEmpty());

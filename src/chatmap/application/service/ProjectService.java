@@ -1,6 +1,5 @@
 package chatmap.application.service;
 
-import java.sql.SQLException;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -8,6 +7,7 @@ import java.util.Optional;
 import chatmap.application.port.persistence.ChatStore;
 import chatmap.application.port.persistence.ProjectStore;
 import chatmap.application.port.persistence.RelatedProjectStore;
+import chatmap.application.port.persistence.StorageConflictException;
 import chatmap.domain.Chat;
 import chatmap.domain.Project;
 
@@ -28,15 +28,12 @@ public final class ProjectService {
         this.relatedProjects = relatedProjects;
     }
 
-    public Project create(Project project) throws SQLException {
+    public Project create(Project project) {
         try {
             return projects.insert(project);
-        } catch (SQLException e) {
-            if (projects.isDuplicateNameError(e)) {
-                throw new IllegalArgumentException(
-                        "A project named \"" + project.name() + "\" already exists.", e);
-            }
-            throw e;
+        } catch (StorageConflictException failure) {
+            throw new IllegalArgumentException(
+                    "A project named \"" + project.name() + "\" already exists.", failure);
         }
     }
 
@@ -47,17 +44,16 @@ public final class ProjectService {
      * if this caller's insert loses that race, it falls back to the winner's row
      * instead of failing.
      */
-    public Project findOrCreate(String name, String description, String timestamp) throws SQLException {
+    public Project findOrCreate(String name, String description, String timestamp) {
         return findOrCreate(name, description, timestamp, null);
     }
 
-    public Project findOrCreate(String name, String description, String timestamp, String repositoryPath)
-            throws SQLException {
+    public Project findOrCreate(String name, String description, String timestamp, String repositoryPath) {
         return findOrCreate(name, description, timestamp, repositoryPath, null);
     }
 
     public Project findOrCreate(String name, String description, String timestamp, String localPath,
-            String remoteUrl) throws SQLException {
+            String remoteUrl) {
         Optional<Project> byPath = projects.findByLocalPath(localPath);
         if (byPath.isPresent()) {
             return updateMissingPaths(byPath.get(), null, remoteUrl, timestamp);
@@ -69,20 +65,16 @@ public final class ProjectService {
         try {
             return projects.insert(new Project(0, name, description, localPath, localPath, remoteUrl,
                     timestamp, timestamp));
-        } catch (SQLException e) {
-            if (!projects.isDuplicateNameError(e)) {
-                throw e;
-            }
+        } catch (StorageConflictException failure) {
             Optional<Project> pathWinner = projects.findByLocalPath(localPath);
             if (pathWinner.isPresent()) {
                 return pathWinner.get();
             }
-            return projects.findByName(name).orElseThrow(() -> e);
+            return projects.findByName(name).orElseThrow(() -> failure);
         }
     }
 
-    private Project updateMissingPaths(Project project, String localPath, String remoteUrl, String timestamp)
-            throws SQLException {
+    private Project updateMissingPaths(Project project, String localPath, String remoteUrl, String timestamp) {
         String updatedLocalPath = project.localPath() == null && hasText(localPath) ? localPath : project.localPath();
         String updatedRemoteUrl = project.remoteUrl() == null && hasText(remoteUrl) ? remoteUrl : project.remoteUrl();
         if (Objects.equals(updatedLocalPath, project.localPath())
@@ -100,47 +92,47 @@ public final class ProjectService {
         return ProjectContext.from(project);
     }
 
-    public Optional<Project> findById(long projectId) throws SQLException {
+    public Optional<Project> findById(long projectId) {
         return projects.findById(projectId);
     }
 
-    public List<Project> listAll() throws SQLException {
+    public List<Project> listAll() {
         return projects.findAll();
     }
 
-    public void update(Project project) throws SQLException {
+    public void update(Project project) {
         projects.update(project);
     }
 
-    public void delete(long projectId) throws SQLException {
+    public void delete(long projectId) {
         projects.delete(projectId);
     }
 
-    public void assignChat(long chatId, long projectId) throws SQLException {
+    public void assignChat(long chatId, long projectId) {
         chats.assignProject(chatId, projectId);
     }
 
-    public void removeChat(long chatId) throws SQLException {
+    public void removeChat(long chatId) {
         chats.assignProject(chatId, null);
     }
 
-    public List<Chat> listChats(long projectId) throws SQLException {
+    public List<Chat> listChats(long projectId) {
         return chats.findByProject(projectId);
     }
 
-    public void addRelatedProject(long chatId, long projectId) throws SQLException {
+    public void addRelatedProject(long chatId, long projectId) {
         requireRelatedProjects().assignToChat(chatId, projectId);
     }
 
-    public void removeRelatedProject(long chatId, long projectId) throws SQLException {
+    public void removeRelatedProject(long chatId, long projectId) {
         requireRelatedProjects().removeFromChat(chatId, projectId);
     }
 
-    public List<Project> listRelatedProjects(long chatId) throws SQLException {
+    public List<Project> listRelatedProjects(long chatId) {
         return requireRelatedProjects().findByChat(chatId);
     }
 
-    public List<Chat> listChatsForRelatedProject(long projectId) throws SQLException {
+    public List<Chat> listChatsForRelatedProject(long projectId) {
         return requireRelatedProjects().findChatsByProject(projectId);
     }
 

@@ -2,7 +2,6 @@ package chatmap.application.service;
 
 import java.io.IOException;
 import java.nio.file.Path;
-import java.sql.SQLException;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -34,7 +33,7 @@ public final class GeminiTakeoutImportService {
                     case updated -> updated++;
                     case unchanged -> unchanged++;
                 }
-            } catch (SQLException | RuntimeException e) {
+            } catch (RuntimeException e) {
                 failures.add(conversation.chat().externalConversationId() + ": " + e.getMessage());
             }
         }

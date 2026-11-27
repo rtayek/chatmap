@@ -4,7 +4,6 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.sql.SQLException;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.Arrays;
@@ -29,6 +28,7 @@ import chatmap.application.port.llm.Channel;
 import chatmap.domain.Chat;
 import chatmap.domain.Message;
 import chatmap.application.model.ImportedChat;
+import chatmap.application.port.persistence.StorageException;
 import chatmap.application.support.Log;
 
 public final class PromptService {
@@ -66,22 +66,22 @@ public final class PromptService {
         if (importService != null) {
             try {
                 return importService.listPromptSessions(target);
-            } catch (SQLException failure) {
+            } catch (StorageException failure) {
                 throw new IllegalStateException("Could not list known sessions for " + target.displayName(), failure);
             }
         }
         return providerFor(target).listSessions(target);
     }
 
-    public PromptResult submit(String backendName, String prompt) throws SQLException {
+    public PromptResult submit(String backendName, String prompt) {
         return submit(backendName, prompt, PromptProfile.general, null);
     }
 
-    public PromptResult submit(String backendName, String prompt, PromptProfile profile) throws SQLException {
+    public PromptResult submit(String backendName, String prompt, PromptProfile profile) {
         return submit(backendName, prompt, profile, null);
     }
 
-    public PromptResult submit(String backendName, String prompt, String sessionId) throws SQLException {
+    public PromptResult submit(String backendName, String prompt, String sessionId) {
         return submit(backendName, prompt, PromptProfile.general, sessionId);
     }
 
@@ -91,31 +91,29 @@ public final class PromptService {
      * transcript is best-effort debug output; when it cannot be written the
      * result carries a null transcript path.
      */
-    public PromptResult submit(String backendName, String prompt, PromptProfile profile, String sessionId)
-            throws SQLException {
+    public PromptResult submit(String backendName, String prompt, PromptProfile profile, String sessionId) {
         return submit(backendName, prompt, profile, sessionId, null);
     }
 
-    public PromptResult submitForProject(String backendName, String prompt, long projectId) throws SQLException {
+    public PromptResult submitForProject(String backendName, String prompt, long projectId) {
         return submit(backendName, prompt, PromptProfile.general, null, projectId);
     }
 
-    public PromptResult submitForProject(String backendName, String prompt, Long projectId, String sessionId)
-            throws SQLException {
+    public PromptResult submitForProject(String backendName, String prompt, Long projectId, String sessionId) {
         return submit(backendName, prompt, PromptProfile.general, sessionId, projectId);
     }
 
-    public PromptResult submitForExistingChat(String backendName, String prompt, long chatId) throws SQLException {
+    public PromptResult submitForExistingChat(String backendName, String prompt, long chatId) {
         return submit(backendName, prompt, PromptProfile.general, null, null, chatId);
     }
 
     private PromptResult submit(String backendName, String prompt, PromptProfile profile, String sessionId,
-            Long projectId) throws SQLException {
+            Long projectId) {
         return submit(backendName, prompt, profile, sessionId, projectId, null);
     }
 
     private PromptResult submit(String backendName, String prompt, PromptProfile profile, String sessionId,
-            Long projectId, Long appendChatId) throws SQLException {
+            Long projectId, Long appendChatId) {
         ModelTarget target = ModelTarget.require(backendName);
         LlmProvider provider = providerFor(target);
 
@@ -149,7 +147,7 @@ public final class PromptService {
      * chat, since there is no provider session to key on.
      */
     private long recordInDatabase(ModelTarget target, String prompt, String responseText, Instant started,
-            String sessionId, Long projectId, Long appendChatId) throws SQLException {
+            String sessionId, Long projectId, Long appendChatId) {
         String now = started.toString();
         String title = prompt.length() > 40 ? prompt.substring(0, 40) + "..." : prompt;
         Chat chat = Chat.builder()

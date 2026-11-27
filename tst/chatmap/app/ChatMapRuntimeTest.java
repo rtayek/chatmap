@@ -8,7 +8,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.lang.reflect.Modifier;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.sql.SQLException;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -20,6 +19,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.slf4j.Logger;
 
 import chatmap.app.bootstrap.LoggingBootstrap;
+import chatmap.application.port.persistence.StorageException;
 
 final class ChatMapRuntimeTest {
 
@@ -58,7 +58,7 @@ final class ChatMapRuntimeTest {
         ChatMapRuntime runtime = ChatMapRuntime.open(List.of("--home", home.toString()));
         runtime.close();
 
-        SQLException closed = assertThrows(SQLException.class,
+        StorageException closed = assertThrows(StorageException.class,
                 () -> runtime.controller().loadAllChats());
         assertTrue(closed.getMessage().toLowerCase(java.util.Locale.ROOT).contains("closed"));
     }

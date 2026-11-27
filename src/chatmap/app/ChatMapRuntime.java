@@ -1,6 +1,5 @@
 package chatmap.app;
 
-import java.sql.SQLException;
 import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.Callable;
@@ -63,7 +62,7 @@ public final class ChatMapRuntime implements AutoCloseable {
         } catch (RuntimeException failure) {
             try {
                 services.close();
-            } catch (SQLException closeFailure) {
+            } catch (RuntimeException closeFailure) {
                 failure.addSuppressed(closeFailure);
             }
             throw failure;

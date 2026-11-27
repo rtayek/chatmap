@@ -18,6 +18,7 @@ import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 
+import chatmap.application.port.persistence.StorageConflictException;
 import chatmap.domain.Chat;
 import chatmap.domain.Project;
 import chatmap.domain.Source;
@@ -94,10 +95,10 @@ class DatabaseMigrationTest {
             assertEquals(survivorId, chats.findById(onDuplicate.id()).orElseThrow().projectId(),
                     "the duplicate's chat must be repointed at the survivor, not orphaned or deleted");
 
-            SQLException thrown = assertThrows(SQLException.class,
+            StorageConflictException thrown = assertThrows(StorageConflictException.class,
                     () -> projects.insert(new Project(0, "foo", null,
                             "2026-08-10T00:02:00Z", "2026-08-10T00:02:00Z")));
-            assertTrue(ProjectRepository.isDuplicateNameViolation(thrown),
+            assertTrue(ProjectRepository.isDuplicateNameViolation((SQLException) thrown.getCause()),
                     "the unique index must be active after migration: " + thrown.getMessage());
         }
     }
@@ -176,7 +177,7 @@ class DatabaseMigrationTest {
             SummaryRepository summaries = new SummaryRepository(conn);
             assertEquals(1, summaries.findAllForChat(survivorId).size(), "duplicate's summary reassigned, not lost");
 
-            SQLException thrown = assertThrows(SQLException.class, () -> chats.insert(
+            StorageConflictException thrown = assertThrows(StorageConflictException.class, () -> chats.insert(
                     Chat.builder()
                             .id(0)
                             .source(Source.plainText)
@@ -184,7 +185,7 @@ class DatabaseMigrationTest {
                             .importedAt("2026-08-10T00:03:00Z")
                             .contentHash("hash-1")
                             .build()));
-            assertTrue(ChatRepository.isUniqueConstraintViolation(thrown),
+            assertTrue(ChatRepository.isUniqueConstraintViolation((SQLException) thrown.getCause()),
                     "the unique index must be active after migration: " + thrown.getMessage());
         }
     }

@@ -1,7 +1,5 @@
 package chatmap.app;
 
-import java.sql.Connection;
-import java.sql.SQLException;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
@@ -19,6 +17,7 @@ import chatmap.application.port.provider.ChatProvider;
 import chatmap.application.port.llm.LlmBackendUnsupportedRequestException;
 import chatmap.application.port.persistence.ChatStore;
 import chatmap.application.port.persistence.MessageStore;
+import chatmap.application.port.persistence.Persistence;
 import chatmap.application.port.persistence.ProjectStore;
 import chatmap.application.port.persistence.PromptRouteStore;
 import chatmap.application.port.persistence.RelatedProjectStore;
@@ -46,24 +45,14 @@ import chatmap.infrastructure.exporter.MarkdownExporter;
 import chatmap.application.service.ChatGptArchiveImportService;
 import chatmap.infrastructure.importer.DefaultConversationFileReader;
 import chatmap.infrastructure.importer.GeminiTakeoutImporter;
-import chatmap.infrastructure.persistence.sqlite.ChatRepository;
-import chatmap.infrastructure.persistence.sqlite.MessageRepository;
-import chatmap.infrastructure.persistence.sqlite.ProjectRepository;
-import chatmap.infrastructure.persistence.sqlite.PromptRouteRepository;
-import chatmap.infrastructure.persistence.sqlite.RelatedProjectRepository;
-import chatmap.infrastructure.persistence.sqlite.SearchRepository;
-import chatmap.infrastructure.persistence.sqlite.SummaryRepository;
-import chatmap.infrastructure.persistence.sqlite.TagRepository;
-import chatmap.infrastructure.persistence.sqlite.TransactionRunner;
-import chatmap.infrastructure.persistence.sqlite.WorkerLifecycleRepository;
 
 /**
- * The single wiring of repositories and services over one SQLite connection.
+ * The single wiring of storage ports and services.
  * Shared by the JavaFX app and the CLIs so the two never drift; change how a
  * repository or service is constructed in one place here.
  */
 public record ServiceGraph(
-        Connection connection,
+        Persistence persistence,
         ChatStore chats,
         MessageStore messages,
         ProjectStore projects,
@@ -110,27 +99,27 @@ public record ServiceGraph(
         }
     }
 
-    /** Builds every repository and service over {@code connection}. Caller owns the connection. */
-    public static ServiceGraph create(Connection connection, ResolvedPaths paths) {
-        return create(connection, Integrations.none(), paths);
+    /** Builds every service over the supplied storage ports. */
+    public static ServiceGraph create(Persistence persistence, ResolvedPaths paths) {
+        return create(persistence, Integrations.none(), paths);
     }
 
-    /** Builds every repository and service over {@code connection}. Caller owns the connection. */
-    public static ServiceGraph create(Connection connection, Integrations integrations, ResolvedPaths paths) {
+    /** Builds every service over the supplied storage ports. */
+    public static ServiceGraph create(Persistence persistence, Integrations integrations, ResolvedPaths paths) {
+        Objects.requireNonNull(persistence, "persistence");
         Objects.requireNonNull(integrations, "integrations");
         Objects.requireNonNull(paths, "paths");
-        ChatRepository chats = new ChatRepository(connection);
-        MessageRepository messages = new MessageRepository(connection);
-        ProjectRepository projects = new ProjectRepository(connection);
-        RelatedProjectRepository relatedProjects = new RelatedProjectRepository(connection);
-        PromptRouteRepository promptRoutes = new PromptRouteRepository(connection);
-        WorkerLifecycleRepository workerLifecycleStore = new WorkerLifecycleRepository(connection);
-        TagRepository tags = new TagRepository(connection);
-        SummaryRepository summaries = new SummaryRepository(connection);
-        SearchRepository search = new SearchRepository(connection);
-        TransactionRunner transactionRunner = new TransactionRunner(connection);
+        ChatStore chats = persistence.chats();
+        MessageStore messages = persistence.messages();
+        ProjectStore projects = persistence.projects();
+        RelatedProjectStore relatedProjects = persistence.relatedProjects();
+        PromptRouteStore promptRoutes = persistence.promptRoutes();
+        WorkerLifecycleStore workerLifecycleStore = persistence.workerLifecycle();
+        TagStore tags = persistence.tags();
+        SummaryStore summaries = persistence.summaries();
+        SearchStore search = persistence.search();
         ImportService importService = new ImportService(
-                chats, messages, transactionRunner, new DefaultConversationFileReader());
+                chats, messages, persistence.transactions(), new DefaultConversationFileReader());
         ChatGptArchiveImportService archiveImportService =
                 new ChatGptArchiveImportService(new chatmap.infrastructure.importer.ChatGptArchiveImporter(), importService);
         GeminiTakeoutImportService geminiTakeoutImportService =
@@ -138,7 +127,7 @@ public record ServiceGraph(
         ConversationInventoryService conversationInventoryService =
                 new ConversationInventoryService(integrations.chatProviders(), chats);
         SummaryService summaryService = new SummaryService(chats, messages, summaries, tags,
-                integrations.summaryBackend(), transactionRunner);
+                integrations.summaryBackend(), persistence.transactions());
         LiveChatFetchService liveChatFetchService =
                 new LiveChatFetchService(integrations.chatProviders(), importService, chats);
         ExportService exportService = new ExportService(
@@ -159,9 +148,9 @@ public record ServiceGraph(
                 promptRoutes,
                 java.time.Clock.systemUTC());
         WorkerLifecycleService workerLifecycleService = new WorkerLifecycleService(
-                workerLifecycleStore, transactionRunner, java.time.Clock.systemUTC());
+                workerLifecycleStore, persistence.transactions(), java.time.Clock.systemUTC());
 
-        return new ServiceGraph(connection, chats, messages, projects, relatedProjects, promptRoutes,
+        return new ServiceGraph(persistence, chats, messages, projects, relatedProjects, promptRoutes,
                 workerLifecycleStore, tags,
                 summaries, search, importService, archiveImportService, geminiTakeoutImportService, conversationInventoryService,
                 summaryService, liveChatFetchService,
@@ -169,12 +158,10 @@ public record ServiceGraph(
                 workerLifecycleService);
     }
 
-    /** Closes the underlying connection. */
+    /** Closes the underlying storage resources. */
     @Override
-    public void close() throws SQLException {
-        if (connection != null) {
-            connection.close();
-        }
+    public void close() {
+        persistence.close();
     }
 
     private static final class UnavailableSummaryBackend implements LlmBackend {

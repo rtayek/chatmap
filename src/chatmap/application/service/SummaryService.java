@@ -1,7 +1,6 @@
 package chatmap.application.service;
 
 import java.io.IOException;
-import java.sql.SQLException;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -59,12 +58,12 @@ public final class SummaryService {
     }
 
     /** The most recent summary for a chat, if it has been summarized. Read-only. */
-    public Optional<ChatSummary> latestSummary(long chatId) throws SQLException {
+    public Optional<ChatSummary> latestSummary(long chatId) {
         return summaries.findLatestForChat(chatId);
     }
 
     /** Summarizes and tags the given chat, saving both. Returns the stored summary. */
-    public ChatSummary summarize(long chatId) throws SQLException, IOException {
+    public ChatSummary summarize(long chatId) throws IOException {
         Chat chat = chats.findById(chatId)
                 .orElseThrow(() -> new NoSuchElementException("No chat with id " + chatId));
         List<Message> chatMessages = messages.findByChat(chatId);
@@ -97,7 +96,7 @@ public final class SummaryService {
         });
     }
 
-    private Tag getOrCreateTag(String tagName) throws SQLException {
+    private Tag getOrCreateTag(String tagName) {
         Optional<Tag> existing = tags.findByName(tagName);
         if (existing.isPresent()) {
             return existing.get();

@@ -37,7 +37,11 @@ public final class TransactionRunner implements TransactionManager {
     }
 
     @Override
-    public <T> T inTransaction(TransactionManager.Work<T> work) throws SQLException {
+    public <T> T inTransaction(TransactionManager.Work<T> work) {
+        return SqliteStorage.call(() -> inTransactionSql(work));
+    }
+
+    private <T> T inTransactionSql(TransactionManager.Work<T> work) throws SQLException {
         synchronized (lock) {
             if (!conn.getAutoCommit()) {
                 return inCallerTransaction(work);

@@ -1,6 +1,5 @@
 package chatmap.application.service;
 
-import java.sql.SQLException;
 import java.time.Clock;
 import java.util.ArrayList;
 import java.util.List;
@@ -29,7 +28,7 @@ public final class WorkerLifecycleService {
         this.clock = Objects.requireNonNull(clock, "clock");
     }
 
-    public WorkerAssignment createAssignment(WorkerAssignmentInput input) throws SQLException {
+    public WorkerAssignment createAssignment(WorkerAssignmentInput input) {
         requireInput(input);
         String now = now();
         return store.insertAssignment(new WorkerAssignment(0, null, input.task(), input.contextAndFiles(),
@@ -37,8 +36,7 @@ public final class WorkerLifecycleService {
                 input.escalationBehavior(), now));
     }
 
-    public WorkerAssignment createSuccessorAssignment(long predecessorSessionId, WorkerAssignmentInput input)
-            throws SQLException {
+    public WorkerAssignment createSuccessorAssignment(long predecessorSessionId, WorkerAssignmentInput input) {
         requireInput(input);
         requireSession(predecessorSessionId);
         String now = now();
@@ -47,19 +45,18 @@ public final class WorkerLifecycleService {
                 input.definitionOfDone(), input.escalationBehavior(), now));
     }
 
-    public WorkerSession createSession(long assignmentId, String workerIdentity) throws SQLException {
+    public WorkerSession createSession(long assignmentId, String workerIdentity) {
         requireAssignment(assignmentId);
         String worker = requireText(workerIdentity, "Worker identity");
         String now = now();
         return store.insertSession(new WorkerSession(0, assignmentId, worker, WorkerLifecycleState.QUEUED, now, now));
     }
 
-    public WorkerSession transition(long sessionId, WorkerLifecycleState nextState) throws SQLException {
+    public WorkerSession transition(long sessionId, WorkerLifecycleState nextState) {
         return transition(sessionId, nextState, null);
     }
 
-    public WorkerSession transition(long sessionId, WorkerLifecycleState nextState, DecisionRequest decision)
-            throws SQLException {
+    public WorkerSession transition(long sessionId, WorkerLifecycleState nextState, DecisionRequest decision) {
         Objects.requireNonNull(nextState, "nextState");
         DecisionRequest actualDecision = nextState == WorkerLifecycleState.WAITING_FOR_DECISION
                 ? requireDecision(decision) : null;
@@ -69,8 +66,7 @@ public final class WorkerLifecycleService {
                 actualDecision == null ? null : actualDecision.partialWork());
     }
 
-    public WorkerSession transitionWithFailure(long sessionId, WorkerLifecycleState nextState, FailureReport failure)
-            throws SQLException {
+    public WorkerSession transitionWithFailure(long sessionId, WorkerLifecycleState nextState, FailureReport failure) {
         if (nextState != WorkerLifecycleState.FAILED && nextState != WorkerLifecycleState.CANCELLED) {
             throw new IllegalArgumentException("Failure report requires FAILED or CANCELLED state.");
         }
@@ -79,7 +75,7 @@ public final class WorkerLifecycleService {
     }
 
     private WorkerSession transition(long sessionId, WorkerLifecycleState nextState, String question,
-            String reason, String partialWork) throws SQLException {
+            String reason, String partialWork) {
         return transactions.inTransaction(() -> {
             WorkerSession session = requireSession(sessionId);
             validateTransition(session.lifecycleState(), nextState);
@@ -90,14 +86,13 @@ public final class WorkerLifecycleService {
         });
     }
 
-    public WorkerArtifact addArtifact(long sessionId, String label, String location, String description)
-            throws SQLException {
+    public WorkerArtifact addArtifact(long sessionId, String label, String location, String description) {
         requireSession(sessionId);
         return store.insertArtifact(new WorkerArtifact(0, sessionId, requireText(label, "Artifact label"),
                 requireText(location, "Artifact location"), blankToNull(description), now()));
     }
 
-    public WorkerSemanticHandoff storeHandoff(long sessionId, WorkerSemanticHandoffInput input) throws SQLException {
+    public WorkerSemanticHandoff storeHandoff(long sessionId, WorkerSemanticHandoffInput input) {
         requireHandoffInput(input);
         WorkerSession session = requireSession(sessionId);
         if (session.lifecycleState() != WorkerLifecycleState.COMPLETED) {
@@ -113,7 +108,7 @@ public final class WorkerLifecycleService {
                 now()));
     }
 
-    public WorkerLifecycleRecord record(long sessionId) throws SQLException {
+    public WorkerLifecycleRecord record(long sessionId) {
         WorkerSession session = requireSession(sessionId);
         WorkerAssignment assignment = requireAssignment(session.assignmentId());
         return new WorkerLifecycleRecord(assignment, session, store.findEvents(sessionId),
@@ -121,13 +116,13 @@ public final class WorkerLifecycleService {
                 store.findSuccessorAssignments(sessionId));
     }
 
-    public WorkerLifecycleChain chainFrom(long sessionId) throws SQLException {
+    public WorkerLifecycleChain chainFrom(long sessionId) {
         List<WorkerLifecycleRecord> records = new ArrayList<>();
         collect(sessionId, records);
         return new WorkerLifecycleChain(records);
     }
 
-    private void collect(long sessionId, List<WorkerLifecycleRecord> records) throws SQLException {
+    private void collect(long sessionId, List<WorkerLifecycleRecord> records) {
         WorkerLifecycleRecord current = record(sessionId);
         records.add(current);
         for (WorkerAssignment successor : current.successorAssignments()) {
@@ -138,12 +133,12 @@ public final class WorkerLifecycleService {
         }
     }
 
-    private WorkerAssignment requireAssignment(long assignmentId) throws SQLException {
+    private WorkerAssignment requireAssignment(long assignmentId) {
         return store.findAssignment(assignmentId)
                 .orElseThrow(() -> new IllegalArgumentException("Unknown worker assignment: " + assignmentId));
     }
 
-    private WorkerSession requireSession(long sessionId) throws SQLException {
+    private WorkerSession requireSession(long sessionId) {
         return store.findSession(sessionId)
                 .orElseThrow(() -> new IllegalArgumentException("Unknown worker session: " + sessionId));
     }

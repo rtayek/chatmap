@@ -26,8 +26,9 @@ public final class PromptRouteRepository implements PromptRouteStore {
     }
 
     @Override
-    public PromptRouteRecord insert(PromptRouteRecord record) throws SQLException {
-        synchronized (conn) {
+    public PromptRouteRecord insert(PromptRouteRecord record) {
+        return SqliteStorage.call(() -> {
+            synchronized (conn) {
             String sql = "INSERT INTO promptRoutes (chatId, chatMapProjectIdentity, workingProjectId, "
                     + "workingProjectIdentity, "
                     + "conversationId, repositoryPath, classification, classificationConfidence, "
@@ -56,12 +57,14 @@ public final class PromptRouteRepository implements PromptRouteStore {
                     return withId(record, keys.getLong(1));
                 }
             }
-        }
+            }
+        });
     }
 
     @Override
-    public Optional<PromptRouteRecord> findByChatId(long chatId) throws SQLException {
-        synchronized (conn) {
+    public Optional<PromptRouteRecord> findByChatId(long chatId) {
+        return SqliteStorage.call(() -> {
+            synchronized (conn) {
             String sql = selectColumns() + " WHERE chatId = ? ORDER BY id DESC LIMIT 1";
             try (PreparedStatement ps = conn.prepareStatement(sql)) {
                 ps.setLong(1, chatId);
@@ -72,13 +75,15 @@ public final class PromptRouteRepository implements PromptRouteStore {
                     return Optional.of(read(rs));
                 }
             }
-        }
+            }
+        });
     }
 
     @Override
-    public List<PromptRouteRecord> findByWorkingProjectIdAndConversation(long workingProjectId, String conversationId)
-            throws SQLException {
-        synchronized (conn) {
+    public List<PromptRouteRecord> findByWorkingProjectIdAndConversation(long workingProjectId,
+            String conversationId) {
+        return SqliteStorage.call(() -> {
+            synchronized (conn) {
             String sql = selectColumns()
                     + " WHERE workingProjectId = ? AND conversationId = ? ORDER BY id";
             try (PreparedStatement ps = conn.prepareStatement(sql)) {
@@ -92,13 +97,15 @@ public final class PromptRouteRepository implements PromptRouteStore {
                     return records;
                 }
             }
-        }
+            }
+        });
     }
 
     @Override
     public List<PromptRouteRecord> findByWorkingProjectAndConversation(String workingProjectIdentity,
-            String conversationId) throws SQLException {
-        synchronized (conn) {
+            String conversationId) {
+        return SqliteStorage.call(() -> {
+            synchronized (conn) {
             String sql = selectColumns()
                     + " WHERE workingProjectIdentity = ? AND conversationId = ? ORDER BY id";
             try (PreparedStatement ps = conn.prepareStatement(sql)) {
@@ -112,7 +119,8 @@ public final class PromptRouteRepository implements PromptRouteStore {
                     return records;
                 }
             }
-        }
+            }
+        });
     }
 
     private static PromptRouteRecord withId(PromptRouteRecord record, long id) {

@@ -2,7 +2,6 @@ package chatmap.presentation.ui;
 
 import java.io.IOException;
 import java.nio.file.Path;
-import java.sql.SQLException;
 import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
@@ -182,7 +181,7 @@ public final class ChatMapController {
         return locked(() -> filterCriteria);
     }
 
-    public ChatListState.Snapshot loadAllChats() throws SQLException {
+    public ChatListState.Snapshot loadAllChats() {
         List<SearchResult> results = searchService.searchResults("");
         return locked(() -> {
             filterCriteria = ChatFilterCriteria.EMPTY;
@@ -190,7 +189,7 @@ public final class ChatMapController {
         });
     }
 
-    public ChatListState.Snapshot searchChats(String query) throws SQLException {
+    public ChatListState.Snapshot searchChats(String query) {
         ChatFilterCriteria criteria = locked(() -> {
             filterCriteria = filterCriteria.withQuery(query);
             return filterCriteria;
@@ -202,7 +201,7 @@ public final class ChatMapController {
         return locked(() -> listState.showSearchResults(matches, formatMatchStatus(matches.size())));
     }
 
-    public ChatListState.Snapshot importFile(Path file) throws IOException, SQLException {
+    public ChatListState.Snapshot importFile(Path file) throws IOException {
         Chat imported = importService.importFile(file);
         List<SearchResult> results = searchService.searchResults("");
         return locked(() -> {
@@ -231,19 +230,18 @@ public final class ChatMapController {
         return conversationInventoryService.inventory();
     }
 
-    public PromptResult executePrompt(String backendName, String prompt) throws SQLException {
+    public PromptResult executePrompt(String backendName, String prompt) {
         if (promptService == null) {
             throw new IllegalStateException("Prompt service is not configured.");
         }
         return promptService.submit(backendName, prompt);
     }
 
-    public PromptRoutingResult routePrompt(Project project, String conversationId, String prompt) throws SQLException {
+    public PromptRoutingResult routePrompt(Project project, String conversationId, String prompt) {
         return routePrompt(project, conversationId, prompt, null);
     }
 
-    public PromptRoutingResult routePrompt(Project project, String conversationId, String prompt, Chat resumeChat)
-            throws SQLException {
+    public PromptRoutingResult routePrompt(Project project, String conversationId, String prompt, Chat resumeChat) {
         if (promptRouterService == null) {
             throw new IllegalStateException("Prompt router is not configured.");
         }
@@ -255,7 +253,7 @@ public final class ChatMapController {
         return promptRouterService.route(ProjectContext.from(project), conversation, trimmedPrompt, resumeChat);
     }
 
-    public List<Chat> listPromptResumeCandidates(Project project) throws SQLException {
+    public List<Chat> listPromptResumeCandidates(Project project) {
         if (project == null) {
             return List.of();
         }
@@ -293,39 +291,39 @@ public final class ChatMapController {
         return refreshCurrent("Summarized and tagged chat " + chatId, chatId);
     }
 
-    public Optional<ChatExportModel> loadChatDetails(long chatId) throws SQLException {
+    public Optional<ChatExportModel> loadChatDetails(long chatId) {
         return exportService.loadChat(chatId);
     }
 
-    public Optional<ChatSummary> latestSummary(long chatId) throws SQLException {
+    public Optional<ChatSummary> latestSummary(long chatId) {
         return summaryService.latestSummary(chatId);
     }
 
-    public boolean exportChatMarkdown(long chatId, Path outputPath) throws SQLException, IOException {
+    public boolean exportChatMarkdown(long chatId, Path outputPath) throws IOException {
         return exportService.writeChatMarkdown(chatId, outputPath);
     }
 
-    public List<Project> listProjects() throws SQLException {
+    public List<Project> listProjects() {
         return projectService.listAll();
     }
 
-    public Project createProject(String name) throws SQLException {
+    public Project createProject(String name) {
         String projectName = requireName(name, "Project name");
         String now = Instant.now().toString();
         return projectService.create(new Project(0, projectName, null, now, now));
     }
 
-    public ChatListState.Snapshot assignProject(long chatId, long projectId) throws SQLException {
+    public ChatListState.Snapshot assignProject(long chatId, long projectId) {
         projectService.assignChat(chatId, projectId);
         return refreshCurrent("Project assigned", chatId);
     }
 
-    public ChatListState.Snapshot clearProject(long chatId) throws SQLException {
+    public ChatListState.Snapshot clearProject(long chatId) {
         projectService.removeChat(chatId);
         return refreshCurrent("Project cleared", chatId);
     }
 
-    public ChatListState.Snapshot filterByProject(long projectId) throws SQLException {
+    public ChatListState.Snapshot filterByProject(long projectId) {
         ChatFilterCriteria criteria = locked(() -> {
             filterCriteria = filterCriteria.withProjectId(projectId);
             return filterCriteria;
@@ -334,21 +332,21 @@ public final class ChatMapController {
         return locked(() -> listState.showSearchResults(matches, formatFilterStatus(matches.size())));
     }
 
-    public ChatListState.Snapshot addRelatedProject(long chatId, long projectId) throws SQLException {
+    public ChatListState.Snapshot addRelatedProject(long chatId, long projectId) {
         projectService.addRelatedProject(chatId, projectId);
         return refreshCurrent("Related project added", chatId);
     }
 
-    public ChatListState.Snapshot removeRelatedProject(long chatId, long projectId) throws SQLException {
+    public ChatListState.Snapshot removeRelatedProject(long chatId, long projectId) {
         projectService.removeRelatedProject(chatId, projectId);
         return refreshCurrent("Related project removed", chatId);
     }
 
-    public List<Project> listRelatedProjects(long chatId) throws SQLException {
+    public List<Project> listRelatedProjects(long chatId) {
         return projectService.listRelatedProjects(chatId);
     }
 
-    public ChatListState.Snapshot filterByRelatedProject(long projectId) throws SQLException {
+    public ChatListState.Snapshot filterByRelatedProject(long projectId) {
         ChatFilterCriteria criteria = locked(() -> {
             filterCriteria = filterCriteria.withRelatedProjectId(projectId);
             return filterCriteria;
@@ -357,25 +355,25 @@ public final class ChatMapController {
         return locked(() -> listState.showSearchResults(matches, formatFilterStatus(matches.size())));
     }
 
-    public List<Tag> listTags() throws SQLException {
+    public List<Tag> listTags() {
         return tagService.listAll();
     }
 
-    public Tag createTag(String name) throws SQLException {
+    public Tag createTag(String name) {
         return tagService.create(new Tag(0, requireName(name, "Tag name")));
     }
 
-    public ChatListState.Snapshot addTag(long chatId, long tagId) throws SQLException {
+    public ChatListState.Snapshot addTag(long chatId, long tagId) {
         tagService.addToChat(chatId, tagId);
         return refreshCurrent("Tag added", chatId);
     }
 
-    public ChatListState.Snapshot removeTag(long chatId, long tagId) throws SQLException {
+    public ChatListState.Snapshot removeTag(long chatId, long tagId) {
         tagService.removeFromChat(chatId, tagId);
         return refreshCurrent("Tag removed", chatId);
     }
 
-    public ChatListState.Snapshot filterByTag(long tagId) throws SQLException {
+    public ChatListState.Snapshot filterByTag(long tagId) {
         ChatFilterCriteria criteria = locked(() -> {
             filterCriteria = filterCriteria.withTagId(tagId);
             return filterCriteria;
@@ -384,11 +382,11 @@ public final class ChatMapController {
         return locked(() -> listState.showSearchResults(matches, formatFilterStatus(matches.size())));
     }
 
-    public ChatListState.Snapshot clearFilters() throws SQLException {
+    public ChatListState.Snapshot clearFilters() {
         return loadAllChats();
     }
 
-    private ChatListState.Snapshot refreshCurrent(String statusText, long selectedChatId) throws SQLException {
+    private ChatListState.Snapshot refreshCurrent(String statusText, long selectedChatId) {
         ChatFilterCriteria criteria = locked(() -> filterCriteria);
         List<SearchResult> matches = searchService.searchResults(criteria.query(), criteria.toSearchOptions());
         

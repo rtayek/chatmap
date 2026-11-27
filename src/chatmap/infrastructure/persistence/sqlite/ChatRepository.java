@@ -45,12 +45,12 @@ public final class ChatRepository implements ChatStore {
         return transactions;
     }
 
-    private <T, E extends Exception> T locked(Locks.Work<T, E> work) throws E {
-        return Locks.locked(conn, work);
+    private <T> T locked(SqliteStorage.SqlWork<T> work) {
+        return SqliteStorage.call(() -> Locks.locked(conn, work::run));
     }
 
     /** Inserts a chat; the id field of the argument is ignored. Returns the stored chat with its new id. */
-    public Chat insert(Chat chat) throws SQLException {
+    public Chat insert(Chat chat) {
         return locked(() -> {
             String sql = "INSERT INTO chats (projectId, source, title, createdAt, updatedAt, importedAt, archived, "
                     + "externalConversationId, sourceUri, contentHash, sourceUpdatedAt, lastImportedAt, originatedBy, "
@@ -84,7 +84,7 @@ public final class ChatRepository implements ChatStore {
         });
     }
 
-    public Optional<Chat> findById(long id) throws SQLException {
+    public Optional<Chat> findById(long id) {
         return locked(() -> {
             String sql = ChatRowMapper.selectColumns()
                     + "FROM chats WHERE id = ?";
@@ -100,7 +100,7 @@ public final class ChatRepository implements ChatStore {
         });
     }
 
-    public List<Chat> findAll() throws SQLException {
+    public List<Chat> findAll() {
         return locked(() -> {
             String sql = ChatRowMapper.selectColumns()
                     + "FROM chats ORDER BY importedAt, id";
@@ -112,7 +112,7 @@ public final class ChatRepository implements ChatStore {
     }
 
     /** The most recently imported non-archived chat. Archiving a chat removes it from this fallback. */
-    public Optional<Chat> findMostRecent() throws SQLException {
+    public Optional<Chat> findMostRecent() {
         return locked(() -> {
             String sql = ChatRowMapper.selectColumns()
                     + "FROM chats WHERE archived = 0 ORDER BY importedAt DESC, id DESC LIMIT 1";
@@ -127,8 +127,8 @@ public final class ChatRepository implements ChatStore {
     }
 
     /** Deletes the chat and its child messages so message FTS triggers fire, maintaining search index integrity. */
-    public void delete(long id) throws SQLException {
-        transactions.inTransaction(() -> {
+    public void delete(long id) {
+        transactions.inTransaction(() -> locked(() -> {
             try (PreparedStatement psMsg = conn.prepareStatement("DELETE FROM messages WHERE chatId = ?");
                     PreparedStatement psChat = conn.prepareStatement("DELETE FROM chats WHERE id = ?")) {
                 psMsg.setLong(1, id);
@@ -138,10 +138,10 @@ public final class ChatRepository implements ChatStore {
                 psChat.executeUpdate();
             }
             return null;
-        });
+        }));
     }
 
-    public void setArchived(long id, boolean archived) throws SQLException {
+    public void setArchived(long id, boolean archived) {
         locked(() -> {
             try (PreparedStatement ps = conn.prepareStatement("UPDATE chats SET archived = ? WHERE id = ?")) {
                 ps.setInt(1, archived ? 1 : 0);
@@ -152,7 +152,7 @@ public final class ChatRepository implements ChatStore {
         });
     }
 
-    public void assignProject(long id, Long projectId) throws SQLException {
+    public void assignProject(long id, Long projectId) {
         locked(() -> {
             try (PreparedStatement ps = conn.prepareStatement("UPDATE chats SET projectId = ? WHERE id = ?")) {
                 setNullableLong(ps, 1, projectId);
@@ -163,7 +163,7 @@ public final class ChatRepository implements ChatStore {
         });
     }
 
-    public List<Chat> findByProject(long projectId) throws SQLException {
+    public List<Chat> findByProject(long projectId) {
         return locked(() -> {
             String sql = ChatRowMapper.selectColumns()
                     + "FROM chats WHERE projectId = ? ORDER BY importedAt, id";
@@ -176,7 +176,7 @@ public final class ChatRepository implements ChatStore {
         });
     }
 
-    public List<Chat> findByTag(long tagId) throws SQLException {
+    public List<Chat> findByTag(long tagId) {
         return locked(() -> {
             String sql = ChatRowMapper.SELECT_C_COLUMNS
                     + "FROM chats c "
@@ -192,7 +192,7 @@ public final class ChatRepository implements ChatStore {
         });
     }
 
-    public void updateTitle(long id, String title) throws SQLException {
+    public void updateTitle(long id, String title) {
         locked(() -> {
             try (PreparedStatement ps = conn.prepareStatement("UPDATE chats SET title = ? WHERE id = ?")) {
                 ps.setString(1, title);
@@ -203,8 +203,7 @@ public final class ChatRepository implements ChatStore {
         });
     }
 
-    public Optional<Chat> findByExternalIdentity(Source source, String externalConversationId)
-            throws SQLException {
+    public Optional<Chat> findByExternalIdentity(Source source, String externalConversationId) {
         return locked(() -> {
             if (externalConversationId == null || externalConversationId.isBlank()) {
                 return Optional.empty();
@@ -224,8 +223,7 @@ public final class ChatRepository implements ChatStore {
     }
 
     @Override
-    public Optional<Chat> findByPromptSession(String providerId, String modelTargetId, String providerSessionId)
-            throws SQLException {
+    public Optional<Chat> findByPromptSession(String providerId, String modelTargetId, String providerSessionId) {
         return locked(() -> {
             if (providerId == null || providerId.isBlank()
                     || modelTargetId == null || modelTargetId.isBlank()
@@ -250,7 +248,7 @@ public final class ChatRepository implements ChatStore {
 
     @Override
     public Optional<Chat> findByPromptSession(long projectId, String providerId, String modelTargetId,
-            String providerSessionId) throws SQLException {
+            String providerSessionId) {
         return locked(() -> {
             if (projectId <= 0 || providerId == null || providerId.isBlank()
                     || modelTargetId == null || modelTargetId.isBlank()
@@ -276,7 +274,7 @@ public final class ChatRepository implements ChatStore {
     }
 
     @Override
-    public List<String> findPromptSessions(String providerId, String modelTargetId) throws SQLException {
+    public List<String> findPromptSessions(String providerId, String modelTargetId) {
         return locked(() -> {
             if (providerId == null || providerId.isBlank() || modelTargetId == null || modelTargetId.isBlank()) {
                 return List.of();
@@ -299,7 +297,7 @@ public final class ChatRepository implements ChatStore {
     }
 
     public Map<String, Long> findImportedIdsByExternalIdentity(
-            Collection<ConversationCandidate> candidates) throws SQLException {
+            Collection<ConversationCandidate> candidates) {
         return locked(() -> {
             Map<String, Long> importedIds = new HashMap<>();
             if (candidates.isEmpty()) {
@@ -350,13 +348,7 @@ public final class ChatRepository implements ChatStore {
                 && sqliteException.getResultCode() == org.sqlite.SQLiteErrorCode.SQLITE_CONSTRAINT_UNIQUE;
     }
 
-    @Override
-    public boolean isUniqueConstraintError(SQLException failure) {
-        return isUniqueConstraintViolation(failure);
-    }
-
-    public Optional<Chat> findBySourceAndContentHash(Source source, String contentHash)
-            throws SQLException {
+    public Optional<Chat> findBySourceAndContentHash(Source source, String contentHash) {
         return locked(() -> {
             if (contentHash == null || contentHash.isBlank()) {
                 return Optional.empty();
@@ -378,7 +370,7 @@ public final class ChatRepository implements ChatStore {
     }
 
     public Chat updateImportMetadata(long id, String title, String sourceUri, String contentHash,
-            String sourceUpdatedAt, String lastImportedAt) throws SQLException {
+            String sourceUpdatedAt, String lastImportedAt) {
         return locked(() -> {
             String sql = "UPDATE chats SET title = ?, sourceUri = ?, contentHash = ?, sourceUpdatedAt = ?, "
                     + "lastImportedAt = ?, updatedAt = ? WHERE id = ?";
@@ -398,7 +390,7 @@ public final class ChatRepository implements ChatStore {
 
     public Chat updateFromSource(long id, Source source, String title, String createdAt, String updatedAt,
             String externalConversationId, String sourceUri, String contentHash,
-            String sourceUpdatedAt, String lastImportedAt) throws SQLException {
+            String sourceUpdatedAt, String lastImportedAt) {
         return locked(() -> {
             String sql = "UPDATE chats SET source = ?, title = ?, createdAt = ?, updatedAt = ?, "
                     + "externalConversationId = ?, sourceUri = ?, contentHash = ?, sourceUpdatedAt = ?, "

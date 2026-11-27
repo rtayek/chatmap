@@ -21,8 +21,9 @@ public final class ProjectRepository implements ProjectStore {
         this.conn = conn;
     }
 
-    public Project insert(Project project) throws SQLException {
-        synchronized (conn) {
+    public Project insert(Project project) {
+        return SqliteStorage.call(() -> {
+            synchronized (conn) {
             String sql = "INSERT INTO projects (name, description, repositoryPath, localPath, remoteUrl, "
                     + "createdAt, updatedAt) VALUES (?, ?, ?, ?, ?, ?, ?)";
             try (PreparedStatement ps = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
@@ -41,11 +42,13 @@ public final class ProjectRepository implements ProjectStore {
                             project.createdAt(), project.updatedAt());
                 }
             }
-        }
+            }
+        });
     }
 
-    public Optional<Project> findById(long id) throws SQLException {
-        synchronized (conn) {
+    public Optional<Project> findById(long id) {
+        return SqliteStorage.call(() -> {
+            synchronized (conn) {
             String sql = selectColumns() + "FROM projects WHERE id = ?";
             try (PreparedStatement ps = conn.prepareStatement(sql)) {
                 ps.setLong(1, id);
@@ -56,7 +59,8 @@ public final class ProjectRepository implements ProjectStore {
                     return Optional.of(read(rs));
                 }
             }
-        }
+            }
+        });
     }
 
     /**
@@ -69,7 +73,7 @@ public final class ProjectRepository implements ProjectStore {
      * {@link Database#applyMigrations}) is the concurrency backstop, not the
      * source of truth for this comparison.
      */
-    public Optional<Project> findByName(String name) throws SQLException {
+    public Optional<Project> findByName(String name) {
         for (Project project : findAll()) {
             if (project.name().equalsIgnoreCase(name)) {
                 return Optional.of(project);
@@ -79,17 +83,18 @@ public final class ProjectRepository implements ProjectStore {
     }
 
     @Override
-    public Optional<Project> findByRepositoryPath(String repositoryPath) throws SQLException {
+    public Optional<Project> findByRepositoryPath(String repositoryPath) {
         return findByPathColumn("repositoryPath", repositoryPath);
     }
 
     @Override
-    public Optional<Project> findByLocalPath(String localPath) throws SQLException {
+    public Optional<Project> findByLocalPath(String localPath) {
         return findByPathColumn("localPath", localPath);
     }
 
-    private Optional<Project> findByPathColumn(String column, String path) throws SQLException {
-        synchronized (conn) {
+    private Optional<Project> findByPathColumn(String column, String path) {
+        return SqliteStorage.call(() -> {
+            synchronized (conn) {
             if (path == null || path.isBlank()) {
                 return Optional.empty();
             }
@@ -103,7 +108,8 @@ public final class ProjectRepository implements ProjectStore {
                     return Optional.of(read(rs));
                 }
             }
-        }
+            }
+        });
     }
 
     /**
@@ -117,13 +123,9 @@ public final class ProjectRepository implements ProjectStore {
                 && sqliteException.getResultCode() == org.sqlite.SQLiteErrorCode.SQLITE_CONSTRAINT_UNIQUE;
     }
 
-    @Override
-    public boolean isDuplicateNameError(SQLException failure) {
-        return isDuplicateNameViolation(failure);
-    }
-
-    public List<Project> findAll() throws SQLException {
-        synchronized (conn) {
+    public List<Project> findAll() {
+        return SqliteStorage.call(() -> {
+            synchronized (conn) {
             String sql = selectColumns() + "FROM projects ORDER BY name COLLATE NOCASE, id";
             try (PreparedStatement ps = conn.prepareStatement(sql);
                     ResultSet rs = ps.executeQuery()) {
@@ -133,11 +135,13 @@ public final class ProjectRepository implements ProjectStore {
                 }
                 return results;
             }
-        }
+            }
+        });
     }
 
-    public void update(Project project) throws SQLException {
-        synchronized (conn) {
+    public void update(Project project) {
+        SqliteStorage.run(() -> {
+            synchronized (conn) {
             String sql = "UPDATE projects SET name = ?, description = ?, repositoryPath = ?, localPath = ?, "
                     + "remoteUrl = ?, createdAt = ?, updatedAt = ? WHERE id = ?";
             try (PreparedStatement ps = conn.prepareStatement(sql)) {
@@ -151,16 +155,19 @@ public final class ProjectRepository implements ProjectStore {
                 ps.setLong(8, project.id());
                 ps.executeUpdate();
             }
-        }
+            }
+        });
     }
 
-    public void delete(long id) throws SQLException {
-        synchronized (conn) {
+    public void delete(long id) {
+        SqliteStorage.run(() -> {
+            synchronized (conn) {
             try (PreparedStatement ps = conn.prepareStatement("DELETE FROM projects WHERE id = ?")) {
                 ps.setLong(1, id);
                 ps.executeUpdate();
             }
-        }
+            }
+        });
     }
 
     private static Project read(ResultSet rs) throws SQLException {

@@ -24,28 +24,23 @@ public final class SearchRepository implements SearchStore {
         this.conn = conn;
     }
 
-    public List<Chat> searchChatsByMessageText(String ftsQuery) throws SQLException {
-        synchronized (conn) {
-            return searchChatsByMessageText(ftsQuery, SearchOptions.none());
-        }
+    public List<Chat> searchChatsByMessageText(String ftsQuery) {
+        return searchChatsByMessageText(ftsQuery, SearchOptions.none());
     }
 
-    public List<Chat> searchChatsByMessageText(String ftsQuery, SearchOptions options) throws SQLException {
-        synchronized (conn) {
-            return searchResultsByMessageText(ftsQuery, options).stream()
-                    .map(SearchResult::chat)
-                    .toList();
-        }
+    public List<Chat> searchChatsByMessageText(String ftsQuery, SearchOptions options) {
+        return searchResultsByMessageText(ftsQuery, options).stream()
+                .map(SearchResult::chat)
+                .toList();
     }
 
-    public List<SearchResult> listAllResults() throws SQLException {
-        synchronized (conn) {
-            return listResults(SearchOptions.none());
-        }
+    public List<SearchResult> listAllResults() {
+        return listResults(SearchOptions.none());
     }
 
-    public List<SearchResult> listResults(SearchOptions options) throws SQLException {
-        synchronized (conn) {
+    public List<SearchResult> listResults(SearchOptions options) {
+        return SqliteStorage.call(() -> {
+            synchronized (conn) {
             SearchOptions filters = options == null ? SearchOptions.none() : options;
             StringBuilder sql = new StringBuilder(
                     ChatRowMapper.SELECT_C_COLUMNS
@@ -73,17 +68,17 @@ public final class SearchRepository implements SearchStore {
                     return withTags(rows);
                 }
             }
-        }
+            }
+        });
     }
 
-    public List<SearchResult> searchResultsByMessageText(String ftsQuery) throws SQLException {
-        synchronized (conn) {
-            return searchResultsByMessageText(ftsQuery, SearchOptions.none());
-        }
+    public List<SearchResult> searchResultsByMessageText(String ftsQuery) {
+        return searchResultsByMessageText(ftsQuery, SearchOptions.none());
     }
 
-    public List<SearchResult> searchResultsByMessageText(String ftsQuery, SearchOptions options) throws SQLException {
-        synchronized (conn) {
+    public List<SearchResult> searchResultsByMessageText(String ftsQuery, SearchOptions options) {
+        return SqliteStorage.call(() -> {
+            synchronized (conn) {
             if (ftsQuery == null || ftsQuery.isBlank()) {
                 return List.of();
             }
@@ -121,7 +116,8 @@ public final class SearchRepository implements SearchStore {
                     return withTags(new ArrayList<>(rows.values()));
                 }
             }
-        }
+            }
+        });
     }
 
     private List<SearchResult> withTags(List<ResultRow> rows) throws SQLException {

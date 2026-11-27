@@ -2,7 +2,6 @@ package chatmap.application.service;
 
 import java.io.IOException;
 import java.nio.file.Path;
-import java.sql.SQLException;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -24,7 +23,7 @@ public final class ChatGptArchiveImportService {
         this.importService = importService;
     }
 
-    public BulkImportResult importArchive(Path zipPath) throws IOException, SQLException {
+    public BulkImportResult importArchive(Path zipPath) throws IOException {
         ArchiveReadResult read = archiveImporter.read(zipPath, Instant.now().toString());
         CodexInspection codex = archiveImporter.inspectCodex(zipPath);
         int inserted = 0;
@@ -40,7 +39,7 @@ public final class ChatGptArchiveImportService {
                     case updated -> updated++;
                     case unchanged -> unchanged++;
                 }
-            } catch (SQLException | RuntimeException e) {
+            } catch (RuntimeException e) {
                 failures.add(new Failure(conversation.entryName(), conversation.externalConversationId(),
                         concise(e)));
             }

@@ -26,8 +26,9 @@ public final class SummaryRepository implements SummaryStore {
     }
 
     /** Inserts a summary; the id field of the argument is ignored. Returns the stored summary with its new id. */
-    public ChatSummary insert(ChatSummary summary) throws SQLException {
-        synchronized (conn) {
+    public ChatSummary insert(ChatSummary summary) {
+        return SqliteStorage.call(() -> {
+            synchronized (conn) {
             String sql = "INSERT INTO chatSummaries (chatId, summary, generatedBy, generatedAt, contentHash) "
                     + "VALUES (?, ?, ?, ?, ?)";
             try (PreparedStatement ps = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
@@ -44,12 +45,14 @@ public final class SummaryRepository implements SummaryStore {
                             summary.generatedBy(), summary.generatedAt(), summary.contentHash());
                 }
             }
-        }
+            }
+        });
     }
 
     /** Most recent summary for a chat, if any. */
-    public Optional<ChatSummary> findLatestForChat(long chatId) throws SQLException {
-        synchronized (conn) {
+    public Optional<ChatSummary> findLatestForChat(long chatId) {
+        return SqliteStorage.call(() -> {
+            synchronized (conn) {
             String sql = "SELECT s.id, s.chatId, s.summary, s.generatedBy, s.generatedAt, s.contentHash "
                     + "FROM chatSummaries s JOIN chats c ON c.id = s.chatId "
                     + "WHERE s.chatId = ? AND s.contentHash IS NOT NULL AND s.contentHash = c.contentHash "
@@ -63,12 +66,14 @@ public final class SummaryRepository implements SummaryStore {
                     return Optional.of(read(rs));
                 }
             }
-        }
+            }
+        });
     }
 
     /** Most recent summary regardless of transcript hash currency. */
-    public Optional<ChatSummary> findLatestStoredForChat(long chatId) throws SQLException {
-        synchronized (conn) {
+    public Optional<ChatSummary> findLatestStoredForChat(long chatId) {
+        return SqliteStorage.call(() -> {
+            synchronized (conn) {
             String sql = "SELECT id, chatId, summary, generatedBy, generatedAt, contentHash FROM chatSummaries "
                     + "WHERE chatId = ? ORDER BY generatedAt DESC, id DESC LIMIT 1";
             try (PreparedStatement ps = conn.prepareStatement(sql)) {
@@ -80,12 +85,14 @@ public final class SummaryRepository implements SummaryStore {
                     return Optional.of(read(rs));
                 }
             }
-        }
+            }
+        });
     }
 
     /** All summaries for a chat, oldest first. */
-    public List<ChatSummary> findAllForChat(long chatId) throws SQLException {
-        synchronized (conn) {
+    public List<ChatSummary> findAllForChat(long chatId) {
+        return SqliteStorage.call(() -> {
+            synchronized (conn) {
             String sql = "SELECT id, chatId, summary, generatedBy, generatedAt, contentHash FROM chatSummaries "
                     + "WHERE chatId = ? ORDER BY generatedAt, id";
             try (PreparedStatement ps = conn.prepareStatement(sql)) {
@@ -98,16 +105,19 @@ public final class SummaryRepository implements SummaryStore {
                     return out;
                 }
             }
-        }
+            }
+        });
     }
 
-    public void delete(long id) throws SQLException {
-        synchronized (conn) {
+    public void delete(long id) {
+        SqliteStorage.run(() -> {
+            synchronized (conn) {
             try (PreparedStatement ps = conn.prepareStatement("DELETE FROM chatSummaries WHERE id = ?")) {
                 ps.setLong(1, id);
                 ps.executeUpdate();
             }
-        }
+            }
+        });
     }
 
     private static ChatSummary read(ResultSet rs) throws SQLException {

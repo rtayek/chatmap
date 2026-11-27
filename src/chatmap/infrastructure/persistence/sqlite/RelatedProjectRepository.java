@@ -21,32 +21,37 @@ public final class RelatedProjectRepository implements RelatedProjectStore {
     }
 
     @Override
-    public void assignToChat(long chatId, long projectId) throws SQLException {
-        synchronized (conn) {
+    public void assignToChat(long chatId, long projectId) {
+        SqliteStorage.run(() -> {
+            synchronized (conn) {
             String sql = "INSERT OR IGNORE INTO chatRelatedProjects (chatId, projectId) VALUES (?, ?)";
             try (PreparedStatement ps = conn.prepareStatement(sql)) {
                 ps.setLong(1, chatId);
                 ps.setLong(2, projectId);
                 ps.executeUpdate();
             }
-        }
+            }
+        });
     }
 
     @Override
-    public void removeFromChat(long chatId, long projectId) throws SQLException {
-        synchronized (conn) {
+    public void removeFromChat(long chatId, long projectId) {
+        SqliteStorage.run(() -> {
+            synchronized (conn) {
             String sql = "DELETE FROM chatRelatedProjects WHERE chatId = ? AND projectId = ?";
             try (PreparedStatement ps = conn.prepareStatement(sql)) {
                 ps.setLong(1, chatId);
                 ps.setLong(2, projectId);
                 ps.executeUpdate();
             }
-        }
+            }
+        });
     }
 
     @Override
-    public List<Project> findByChat(long chatId) throws SQLException {
-        synchronized (conn) {
+    public List<Project> findByChat(long chatId) {
+        return SqliteStorage.call(() -> {
+            synchronized (conn) {
             String sql = selectProjectColumns("p")
                     + "FROM projects p "
                     + "JOIN chatRelatedProjects crp ON crp.projectId = p.id "
@@ -57,12 +62,14 @@ public final class RelatedProjectRepository implements RelatedProjectStore {
                     return readProjects(rs);
                 }
             }
-        }
+            }
+        });
     }
 
     @Override
-    public List<Chat> findChatsByProject(long projectId) throws SQLException {
-        synchronized (conn) {
+    public List<Chat> findChatsByProject(long projectId) {
+        return SqliteStorage.call(() -> {
+            synchronized (conn) {
             String sql = ChatRowMapper.SELECT_C_COLUMNS
                     + "FROM chats c "
                     + "JOIN chatRelatedProjects crp ON crp.chatId = c.id "
@@ -77,7 +84,8 @@ public final class RelatedProjectRepository implements RelatedProjectStore {
                     return chats;
                 }
             }
-        }
+            }
+        });
     }
 
     private static List<Project> readProjects(ResultSet rs) throws SQLException {

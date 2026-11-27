@@ -1,7 +1,6 @@
 package chatmap.presentation.cli;
 
 import java.io.IOException;
-import java.sql.SQLException;
 import java.util.function.IntConsumer;
 
 import chatmap.app.bootstrap.ChatMapPaths.ParsedArguments;
@@ -24,12 +23,12 @@ public final class CliBootstrap {
     public record CliContext(ServiceGraph services, ResolvedPaths paths) implements AutoCloseable {
 
         @Override
-        public void close() throws SQLException {
+        public void close() {
             services.close();
         }
     }
 
-    public static CliContext open(String[] args) throws IOException, SQLException {
+    public static CliContext open(String[] args) throws IOException {
         return open(parse(args));
     }
 
@@ -65,12 +64,12 @@ public final class CliBootstrap {
         exitHandler.accept(1);
     }
 
-    public static CliContext open(ParsedArguments parsedArguments) throws IOException, SQLException {
+    public static CliContext open(ParsedArguments parsedArguments) throws IOException {
         return open(parsedArguments, ServiceGraph.Integrations.none());
     }
 
     public static CliContext open(ParsedArguments parsedArguments, ServiceGraph.Integrations integrations)
-            throws IOException, SQLException {
+            throws IOException {
         ResolvedPaths paths = parsedArguments.paths();
         return new CliContext(ApplicationBootstrap.open(paths, integrations), paths);
     }

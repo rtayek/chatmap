@@ -357,7 +357,8 @@ final class PromptServiceTest {
         Clock clock = Clock.fixed(Instant.parse("2026-08-06T12:00:00Z"), ZoneOffset.UTC);
         PromptService service = new PromptService(providers(backend), importService, clock, tempDir);
 
-        org.junit.jupiter.api.Assertions.assertThrows(java.sql.SQLException.class,
+        org.junit.jupiter.api.Assertions.assertThrows(
+                chatmap.application.port.persistence.StorageException.class,
                 () -> service.submit("claude", "Say exactly: OK"));
     }
 

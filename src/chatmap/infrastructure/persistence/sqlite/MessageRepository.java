@@ -30,8 +30,9 @@ public final class MessageRepository implements MessageStore {
     }
 
     /** Inserts a message; the id field of the argument is ignored. Returns the stored message with its new id. */
-    public Message insert(Message m) throws SQLException {
-        synchronized (conn) {
+    public Message insert(Message m) {
+        return SqliteStorage.call(() -> {
+            synchronized (conn) {
             String sql = "INSERT INTO messages (chatId, role, text, sequence, timestamp, rawJson) "
                     + "VALUES (?, ?, ?, ?, ?, ?)";
             try (PreparedStatement ps = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
@@ -48,12 +49,14 @@ public final class MessageRepository implements MessageStore {
                     return new Message(id, m.chatId(), m.role(), m.text(), m.sequence(), m.timestamp(), m.rawJson());
                 }
             }
-        }
+            }
+        });
     }
 
     /** Inserts a list of messages in a single JDBC batch operation. */
-    public void insertAll(List<Message> messageList) throws SQLException {
-        synchronized (conn) {
+    public void insertAll(List<Message> messageList) {
+        SqliteStorage.run(() -> {
+            synchronized (conn) {
             if (messageList.isEmpty()) {
                 return;
             }
@@ -71,40 +74,48 @@ public final class MessageRepository implements MessageStore {
                 }
                 ps.executeBatch();
             }
-        }
+            }
+        });
     }
 
-    public void updateText(long id, String newText) throws SQLException {
-        synchronized (conn) {
+    public void updateText(long id, String newText) {
+        SqliteStorage.run(() -> {
+            synchronized (conn) {
             try (PreparedStatement ps = conn.prepareStatement("UPDATE messages SET text = ? WHERE id = ?")) {
                 ps.setString(1, newText);
                 ps.setLong(2, id);
                 ps.executeUpdate();
             }
-        }
+            }
+        });
     }
 
-    public void delete(long id) throws SQLException {
-        synchronized (conn) {
+    public void delete(long id) {
+        SqliteStorage.run(() -> {
+            synchronized (conn) {
             try (PreparedStatement ps = conn.prepareStatement("DELETE FROM messages WHERE id = ?")) {
                 ps.setLong(1, id);
                 ps.executeUpdate();
             }
-        }
+            }
+        });
     }
 
-    public void deleteByChat(long chatId) throws SQLException {
-        synchronized (conn) {
+    public void deleteByChat(long chatId) {
+        SqliteStorage.run(() -> {
+            synchronized (conn) {
             try (PreparedStatement ps = conn.prepareStatement("DELETE FROM messages WHERE chatId = ?")) {
                 ps.setLong(1, chatId);
                 ps.executeUpdate();
             }
-        }
+            }
+        });
     }
 
     /** Messages of a chat in sequence order. */
-    public List<Message> findByChat(long chatId) throws SQLException {
-        synchronized (conn) {
+    public List<Message> findByChat(long chatId) {
+        return SqliteStorage.call(() -> {
+            synchronized (conn) {
             String sql = "SELECT id, chatId, role, text, sequence, timestamp, rawJson "
                     + "FROM messages WHERE chatId = ? ORDER BY sequence, id";
             try (PreparedStatement ps = conn.prepareStatement(sql)) {
@@ -117,12 +128,14 @@ public final class MessageRepository implements MessageStore {
                     return out;
                 }
             }
-        }
+            }
+        });
     }
 
     /** Messages for each requested chat, ordered by message sequence within each chat. */
-    public Map<Long, List<Message>> findByChatIds(List<Long> chatIds) throws SQLException {
-        synchronized (conn) {
+    public Map<Long, List<Message>> findByChatIds(List<Long> chatIds) {
+        return SqliteStorage.call(() -> {
+            synchronized (conn) {
             Map<Long, List<Message>> byChat = emptyListsByChatId(chatIds);
             if (byChat.isEmpty()) {
                 return byChat;
@@ -143,7 +156,8 @@ public final class MessageRepository implements MessageStore {
                     return byChat;
                 }
             }
-        }
+            }
+        });
     }
 
     /**
@@ -151,8 +165,9 @@ public final class MessageRepository implements MessageStore {
      * The query uses FTS5 MATCH syntax; a bare word or phrase is fine for MVP.
      * Richer, filtered search belongs to SearchRepository (build order step 9).
      */
-    public List<Long> searchText(String ftsQuery) throws SQLException {
-        synchronized (conn) {
+    public List<Long> searchText(String ftsQuery) {
+        return SqliteStorage.call(() -> {
+            synchronized (conn) {
             String sql = "SELECT rowid FROM messageFts WHERE messageFts MATCH ? ORDER BY rank";
             try (PreparedStatement ps = conn.prepareStatement(sql)) {
                 ps.setString(1, ftsQuery);
@@ -164,7 +179,8 @@ public final class MessageRepository implements MessageStore {
                     return ids;
                 }
             }
-        }
+            }
+        });
     }
 
     private static Message read(ResultSet rs) throws SQLException {

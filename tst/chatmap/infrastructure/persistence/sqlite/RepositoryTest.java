@@ -13,6 +13,8 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import chatmap.application.port.persistence.StorageConflictException;
+import chatmap.application.port.persistence.StorageException;
 import chatmap.domain.Chat;
 import chatmap.domain.ChatSummary;
 import chatmap.domain.Message;
@@ -359,11 +361,11 @@ class RepositoryTest {
     void enforcesUniqueAsciiCaseInsensitiveProjectNames() throws Exception {
         projects.insert(new Project(0, "Foo", null, "2026-08-10T00:00:00Z", "2026-08-10T00:00:00Z"));
 
-        SQLException thrown = assertThrows(SQLException.class,
+        StorageConflictException thrown = assertThrows(StorageConflictException.class,
                 () -> projects.insert(new Project(0, "foo", null,
                         "2026-08-10T00:00:00Z", "2026-08-10T00:00:00Z")));
 
-        assertTrue(ProjectRepository.isDuplicateNameViolation(thrown), thrown.getMessage());
+        assertTrue(ProjectRepository.isDuplicateNameViolation((SQLException) thrown.getCause()), thrown.getMessage());
     }
 
     @Test
@@ -376,7 +378,7 @@ class RepositoryTest {
                 .contentHash("hash-1")
                 .build());
 
-        SQLException thrown = assertThrows(SQLException.class, () -> chats.insert(
+        StorageConflictException thrown = assertThrows(StorageConflictException.class, () -> chats.insert(
                 Chat.builder()
                         .id(0)
                         .source(Source.plainText)
@@ -385,17 +387,17 @@ class RepositoryTest {
                         .contentHash("hash-1")
                         .build()));
 
-        assertTrue(ChatRepository.isUniqueConstraintViolation(thrown), thrown.getMessage());
+        assertTrue(ChatRepository.isUniqueConstraintViolation((SQLException) thrown.getCause()), thrown.getMessage());
     }
 
     @Test
     void enforcesForeignKeysAndCaseInsensitiveUniqueTags() throws Exception {
-        assertThrows(SQLException.class, () -> messages.insert(new Message(0, 999, MessageRole.user,
+        assertThrows(StorageException.class, () -> messages.insert(new Message(0, 999, MessageRole.user,
                 "orphan", 0, null, null)));
 
         tags.insert(new Tag(0, "SQLite"));
 
-        assertThrows(SQLException.class, () -> tags.insert(new Tag(0, "sqlite")));
+        assertThrows(StorageConflictException.class, () -> tags.insert(new Tag(0, "sqlite")));
     }
 
     @Test
@@ -411,7 +413,7 @@ class RepositoryTest {
                 .lastImportedAt("2026-08-05T00:00:00Z")
                 .build());
 
-        assertThrows(SQLException.class, () -> chats.insert(Chat.builder()
+        assertThrows(StorageConflictException.class, () -> chats.insert(Chat.builder()
                 .id(0)
                 .source(Source.chatGptWeb)
                 .title("Second")
@@ -457,14 +459,10 @@ class RepositoryTest {
         synchronized (lock) {
             java.util.concurrent.CompletableFuture.runAsync(() -> {
                 started.countDown();
-                try {
-                    runner.inTransaction(() -> {
-                        ran[0] = true;
-                        return null;
-                    });
-                } catch (SQLException e) {
-                    throw new RuntimeException(e);
-                }
+                runner.inTransaction(() -> {
+                    ran[0] = true;
+                    return null;
+                });
             });
 
             assertTrue(started.await(2, java.util.concurrent.TimeUnit.SECONDS));
