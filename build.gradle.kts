@@ -337,12 +337,14 @@ tasks.withType<Test>().configureEach {
 // --- the generated .classpath reference them there, so the IDE resolves them
 // --- without the Gradle classpath container. Run: ./gradlew eclipse
 // ---
-// --- Decision (2026-11-26): lib/ stays checked in (see `!lib/**/*.jar` in
-// --- .gitignore), not generated-only. This is deliberate so a fresh checkout
-// --- opens in Eclipse without first running Gradle. copyLibs is a Sync task, so
-// --- after the experiment split it prunes the now-unused Quarkus/A2A jars from
-// --- this project's lib/; those jars move to experiment/lib/ under the same
-// --- convention. The experiment project MUST NOT appear on core's classpath.
+// --- Decision (2026-11-26): core's lib/ stays checked in (see `!lib/**/*.jar`
+// --- in .gitignore), not generated-only, so a fresh checkout opens core in
+// --- Eclipse without first running Gradle. copyLibs is a Sync task, so after the
+// --- experiment split it prunes the now-unused Quarkus/A2A jars from core's
+// --- lib/. The experiment subproject's lib/ is instead left generated-only
+// --- (the default `*.jar` ignore covers experiment/lib/): run `./gradlew eclipse`
+// --- once after checkout to populate it. The experiment MUST NOT appear on
+// --- core's classpath.
 val copyLibs by tasks.registering(Sync::class) {
     description = "Copies all dependency jars into lib/ for a non-Buildship Eclipse setup."
     group = "ide"

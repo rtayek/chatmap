@@ -107,9 +107,10 @@ tasks.withType<Test>().configureEach {
 }
 
 // --- Eclipse without Buildship: copy all dependency jars into lib/ and have the
-// --- generated .classpath reference them there, mirroring the core project. The
-// --- lib/ jars are intentionally checked in so Eclipse resolves them without the
-// --- Gradle classpath container; see the matching note in the root build file.
+// --- generated .classpath reference them there, mirroring the core project.
+// --- Unlike core, experiment/lib/ is generated-only (gitignored by the default
+// --- `*.jar` rule), so run `./gradlew eclipse` once after checkout to populate
+// --- it before opening this project in Eclipse. See the note in the root build.
 val copyLibs by tasks.registering(Sync::class) {
     description = "Copies all dependency jars into lib/ for a non-Buildship Eclipse setup."
     group = "ide"
