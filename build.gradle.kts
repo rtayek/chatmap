@@ -7,7 +7,6 @@ plugins {
     application
     eclipse
     id("org.openjfx.javafxplugin") version "0.1.0"
-    id("io.quarkus") version "3.39.1"
     checkstyle
     pmd
     id("com.github.spotbugs") version "6.5.10"
@@ -20,9 +19,7 @@ java {
     }
 }
 
-val a2aVersion = "1.3.0.Final"
 val mcpVersion = "2.1.0"
-val quarkusVersion = "3.39.1"
 
 sourceSets {
     main {
@@ -53,11 +50,6 @@ dependencies {
     implementation(platform("io.modelcontextprotocol.sdk:mcp-bom:$mcpVersion"))
     implementation("io.modelcontextprotocol.sdk:mcp-core")
     implementation("io.modelcontextprotocol.sdk:mcp-json-jackson2")
-
-    implementation(enforcedPlatform("io.quarkus.platform:quarkus-bom:$quarkusVersion"))
-    implementation("org.a2aproject.sdk:a2a-java-sdk-client:$a2aVersion")
-    implementation("org.a2aproject.sdk:a2a-java-sdk-client-transport-jsonrpc:$a2aVersion")
-    implementation("org.a2aproject.sdk:a2a-java-sdk-reference-jsonrpc:$a2aVersion")
 
     testImplementation("org.junit.jupiter:junit-jupiter:6.1.3")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
@@ -300,35 +292,6 @@ tasks.register<JavaExec>("parallelLedgerRecord") {
     args = cliArgs
 }
 
-tasks.register<JavaExec>("a2aRequest") {
-    group = "application"
-    description = "Sends one request to the experimental A2A worker."
-    mainClass.set("chatmap.a2a.experiment.ExperimentClient")
-    classpath = sourceSets["main"].runtimeClasspath
-    workingDir = layout.projectDirectory.asFile
-    args(providers.gradleProperty("request").getOrElse("complete:hello"))
-}
-
-tasks.register<JavaExec>("a2aContinue") {
-    group = "application"
-    description = "Runs the same-task A2A input-continuation experiment."
-    mainClass.set("chatmap.a2a.experiment.ContinuationClient")
-    classpath = sourceSets["main"].runtimeClasspath
-    workingDir = layout.projectDirectory.asFile
-    args(providers.gradleProperty("answer").getOrElse("continued hello"))
-}
-
-tasks.register<JavaExec>("a2aModelRecord") {
-    group = "application"
-    description = "Records one real model-backed A2A task in an isolated ChatMap ledger."
-    mainClass.set("chatmap.a2a.experiment.ModelRecordingClient")
-    classpath = sourceSets["main"].runtimeClasspath
-    workingDir = layout.projectDirectory.asFile
-    jvmArgs("--enable-native-access=ALL-UNNAMED")
-    args(providers.gradleProperty("request")
-        .getOrElse("Explain durable task history in two short sentences."))
-}
-
 tasks.register<JavaExec>("validateProjectMetadata") {
     group = "verification"
     description = "Validates the .llm metadata pilot against .llm/manifest.json (read-only)."
@@ -359,14 +322,6 @@ tasks.register<JavaExec>("readOnlyMcpFixture") {
     args(providers.gradleProperty("output").getOrElse("build/mcp-fixture"))
 }
 
-tasks.register<JavaExec>("a2aSemanticProbe") {
-    group = "verification"
-    description = "Checks one model-backed A2A response against an exact factual contract."
-    mainClass.set("chatmap.a2a.experiment.SemanticProbeClient")
-    classpath = sourceSets["main"].runtimeClasspath
-    workingDir = layout.projectDirectory.asFile
-}
-
 tasks.withType<Test>().configureEach {
     useJUnitPlatform()
     jvmArgs("--enable-native-access=ALL-UNNAMED")
@@ -381,6 +336,13 @@ tasks.withType<Test>().configureEach {
 // --- Eclipse without Buildship: copy all dependency jars into lib/ and have
 // --- the generated .classpath reference them there, so the IDE resolves them
 // --- without the Gradle classpath container. Run: ./gradlew eclipse
+// ---
+// --- Decision (2026-11-26): lib/ stays checked in (see `!lib/**/*.jar` in
+// --- .gitignore), not generated-only. This is deliberate so a fresh checkout
+// --- opens in Eclipse without first running Gradle. copyLibs is a Sync task, so
+// --- after the experiment split it prunes the now-unused Quarkus/A2A jars from
+// --- this project's lib/; those jars move to experiment/lib/ under the same
+// --- convention. The experiment project MUST NOT appear on core's classpath.
 val copyLibs by tasks.registering(Sync::class) {
     description = "Copies all dependency jars into lib/ for a non-Buildship Eclipse setup."
     group = "ide"
