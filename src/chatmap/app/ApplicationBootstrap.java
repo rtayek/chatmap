@@ -2,7 +2,9 @@ package chatmap.app;
 
 import java.io.IOException;
 import java.nio.file.Files;
+import java.nio.file.Path;
 
+import chatmap.application.port.persistence.Persistence;
 import chatmap.app.bootstrap.ChatMapPaths.ResolvedPaths;
 import chatmap.app.bootstrap.LoggingBootstrap;
 import chatmap.infrastructure.persistence.sqlite.SqlitePersistence;
@@ -28,5 +30,9 @@ public final class ApplicationBootstrap {
             }
             throw failure;
         }
+    }
+
+    static Persistence openReadOnly(Path databasePath) {
+        return SqlitePersistence.openReadOnly(databasePath);
     }
 }

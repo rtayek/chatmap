@@ -11,7 +11,6 @@ import chatmap.application.service.SearchService;
 import chatmap.infrastructure.document.FilesystemProjectDocumentReader;
 import chatmap.infrastructure.exporter.HandoffExporter;
 import chatmap.infrastructure.exporter.MarkdownExporter;
-import chatmap.infrastructure.persistence.sqlite.SqlitePersistence;
 
 /** Minimal read-only composition root for the MCP adapter. */
 public final class ReadOnlyMcpRuntime implements AutoCloseable {
@@ -27,7 +26,7 @@ public final class ReadOnlyMcpRuntime implements AutoCloseable {
             throw new StorageException("Read-only ChatMap home does not exist: " + normalizedHome);
         }
         Path databasePath = normalizedHome.resolve("chatmap.db");
-        Persistence persistence = SqlitePersistence.openReadOnly(databasePath);
+        Persistence persistence = ApplicationBootstrap.openReadOnly(databasePath);
         try {
             var chats = persistence.chats();
             var messages = persistence.messages();
