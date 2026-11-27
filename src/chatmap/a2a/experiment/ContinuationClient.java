@@ -24,9 +24,8 @@ import org.a2aproject.sdk.spec.TaskState;
 import chatmap.a2a.experiment.A2aTaskRecorder.Recording;
 import chatmap.application.service.WorkerLifecycleService;
 import chatmap.application.service.WorkerLifecycleService.WorkerAssignmentInput;
+import chatmap.a2a.experiment.ExperimentBootstrap.ExperimentContext;
 import chatmap.domain.WorkerLifecycleRecord;
-import chatmap.presentation.cli.CliBootstrap;
-import chatmap.presentation.cli.CliBootstrap.CliContext;
 
 public final class ContinuationClient {
     public static void main(String[] arguments) throws Exception {
@@ -34,7 +33,7 @@ public final class ContinuationClient {
         Path recordingHome = Files.createTempDirectory("chatmap-a2a-recording-");
         Path artifactDirectory = recordingHome.resolve("artifacts");
 
-        try (CliContext context = CliBootstrap.open(new String[] {"--home", recordingHome.toString()})) {
+        try (ExperimentContext context = ExperimentBootstrap.openHome(recordingHome.toString())) {
             WorkerLifecycleService lifecycle = context.services().workerLifecycleService();
             A2aTaskRecorder recorder = new A2aTaskRecorder(lifecycle, artifactDirectory);
             Recording recording = recorder.begin(assignmentInput(), "a2a:ChatMap A2A Experiment");
@@ -122,7 +121,7 @@ public final class ContinuationClient {
                 "Return unresolved decisions through the caller chain");
     }
 
-    private static void printRecording(WorkerLifecycleRecord record, CliContext context, Path artifactDirectory) {
+    private static void printRecording(WorkerLifecycleRecord record, ExperimentContext context, Path artifactDirectory) {
         System.out.println("CHATMAP RECORDING");
         System.out.println("home=" + context.paths().homeDirectory());
         System.out.println("database=" + context.paths().databasePath());

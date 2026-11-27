@@ -23,9 +23,8 @@ import org.a2aproject.sdk.spec.TaskState;
 import chatmap.a2a.experiment.A2aTaskRecorder.Recording;
 import chatmap.application.service.WorkerLifecycleService;
 import chatmap.application.service.WorkerLifecycleService.WorkerAssignmentInput;
+import chatmap.a2a.experiment.ExperimentBootstrap.ExperimentContext;
 import chatmap.domain.WorkerLifecycleRecord;
-import chatmap.presentation.cli.CliBootstrap;
-import chatmap.presentation.cli.CliBootstrap.CliContext;
 
 /** Records one real model-backed A2A task in an isolated ChatMap ledger. */
 public final class ModelRecordingClient {
@@ -39,7 +38,7 @@ public final class ModelRecordingClient {
         Path recordingHome = Files.createTempDirectory("chatmap-a2a-model-recording-");
         Path artifactDirectory = recordingHome.resolve("artifacts");
 
-        try (CliContext context = CliBootstrap.open(new String[] {"--home", recordingHome.toString()})) {
+        try (ExperimentContext context = ExperimentBootstrap.openHome(recordingHome.toString())) {
             WorkerLifecycleService lifecycle = context.services().workerLifecycleService();
             A2aTaskRecorder recorder = new A2aTaskRecorder(lifecycle, artifactDirectory);
             Recording recording = recorder.begin(
@@ -119,7 +118,7 @@ public final class ModelRecordingClient {
     }
 
     private static void printRecording(Task task, WorkerLifecycleRecord record,
-            CliContext context, Path artifactDirectory) {
+            ExperimentContext context, Path artifactDirectory) {
         System.out.println("MODEL RECORDING PROVEN");
         System.out.println("taskId=" + task.id());
         System.out.println("contextId=" + task.contextId());
