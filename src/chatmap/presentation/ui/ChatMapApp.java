@@ -94,7 +94,7 @@ public final class ChatMapApp extends Application {
     @Override
     public void start(Stage stage) throws Exception {
         runtime = ChatMapRuntime.open(getParameters().getRaw());
-        controller = runtime.controller();
+        controller = new ChatMapController(runtime.services());
 
         fontSizeState = new FontSizeState();
         status = new Label("Ready");

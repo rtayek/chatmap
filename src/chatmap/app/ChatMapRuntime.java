@@ -13,7 +13,6 @@ import chatmap.app.bootstrap.ChatMapPaths.ParsedArguments;
 import chatmap.app.bootstrap.ChatMapPaths.ResolvedPaths;
 import chatmap.app.bootstrap.LoggingBootstrap;
 import chatmap.app.ServiceGraph;
-import chatmap.presentation.ui.ChatMapController;
 import chatmap.application.support.Log;
 
 /**
@@ -33,16 +32,14 @@ public final class ChatMapRuntime implements AutoCloseable {
     private final Logger log;
     private final ResolvedPaths paths;
     private final ServiceGraph services;
-    private final ChatMapController controller;
     private final SerializedTaskExecutor dbExecutor;
     private final SerializedTaskExecutor backendExecutor;
 
-    private ChatMapRuntime(Logger log, ResolvedPaths paths, ServiceGraph services, ChatMapController controller,
+    private ChatMapRuntime(Logger log, ResolvedPaths paths, ServiceGraph services,
             SerializedTaskExecutor dbExecutor, SerializedTaskExecutor backendExecutor) {
         this.log = log;
         this.paths = paths;
         this.services = services;
-        this.controller = controller;
         this.dbExecutor = dbExecutor;
         this.backendExecutor = backendExecutor;
     }
@@ -57,8 +54,7 @@ public final class ChatMapRuntime implements AutoCloseable {
         try {
             SerializedTaskExecutor dbExecutor = new SerializedTaskExecutor("chatmap-db");
             SerializedTaskExecutor backendExecutor = new SerializedTaskExecutor("chatmap-llm-backend");
-            return new ChatMapRuntime(log, paths, services, new ChatMapController(services), dbExecutor,
-                    backendExecutor);
+            return new ChatMapRuntime(log, paths, services, dbExecutor, backendExecutor);
         } catch (RuntimeException failure) {
             try {
                 services.close();
@@ -79,8 +75,8 @@ public final class ChatMapRuntime implements AutoCloseable {
         return paths;
     }
 
-    public ChatMapController controller() {
-        return controller;
+    public ServiceGraph services() {
+        return services;
     }
 
     /** Fast lane: DB-only work (search, list, import, project/tag operations). */

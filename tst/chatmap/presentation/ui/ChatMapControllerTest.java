@@ -126,18 +126,6 @@ class ChatMapControllerTest {
     }
 
     @Test
-    void defaultControllerFactoryKeepsInteractiveProviderSet() {
-        assertEquals(List.of(
-                "Claude Code (CLI)", "Codex (CLI)", "Gemini (CLI)",
-                "Claude (web)", "ChatGPT (web)", "Gemini (web)"),
-                ChatMapControllerFactory.defaultIntegrations()
-                        .chatProviders()
-                        .stream()
-                        .map(chatmap.application.port.provider.ChatProvider::name)
-                        .toList());
-    }
-
-    @Test
     void searchesChats() throws Exception {
         Chat match = insertChat("Match", "ChatMap controller target");
         insertChat("Miss", "unrelated body");

@@ -20,6 +20,7 @@ import org.slf4j.Logger;
 
 import chatmap.app.bootstrap.LoggingBootstrap;
 import chatmap.application.port.persistence.StorageException;
+import chatmap.domain.SearchResult;
 
 final class ChatMapRuntimeTest {
 
@@ -40,7 +41,7 @@ final class ChatMapRuntimeTest {
     }
 
     @Test
-    void opensExplicitHomeInitializesDatabaseAndController() throws Exception {
+    void opensExplicitHomeInitializesDatabaseAndServices() throws Exception {
         Path home = tempDir.resolve("runtime-home");
 
         try (ChatMapRuntime runtime = ChatMapRuntime.open(List.of("--home", home.toString()))) {
@@ -48,7 +49,7 @@ final class ChatMapRuntimeTest {
             assertTrue(Files.isDirectory(home));
             assertTrue(Files.isDirectory(home.resolve("logs")));
             assertTrue(Files.isRegularFile(home.resolve("chatmap.db")));
-            assertEquals("Loaded 0 chats.", runtime.controller().loadAllChats().statusText());
+            assertTrue(allChats(runtime).isEmpty());
         }
     }
 
@@ -59,7 +60,7 @@ final class ChatMapRuntimeTest {
         runtime.close();
 
         StorageException closed = assertThrows(StorageException.class,
-                () -> runtime.controller().loadAllChats());
+                () -> allChats(runtime));
         assertTrue(closed.getMessage().toLowerCase(java.util.Locale.ROOT).contains("closed"));
     }
 
@@ -81,8 +82,7 @@ final class ChatMapRuntimeTest {
             assertTrue(backendTaskStarted.await(1, TimeUnit.SECONDS));
 
             // Submitted while the backend lane is still blocked; must not queue behind it.
-            assertEquals("Loaded 0 chats.", runtime.submit(() -> runtime.controller().loadAllChats())
-                    .get(1, TimeUnit.SECONDS).statusText());
+            assertTrue(runtime.submit(() -> allChats(runtime)).get(1, TimeUnit.SECONDS).isEmpty());
 
             releaseBackendTask.countDown();
         }
@@ -105,6 +105,10 @@ final class ChatMapRuntimeTest {
                         && Logger.class.isAssignableFrom(field.getType()));
 
         assertFalse(hasStaticLogger);
+    }
+
+    private static List<SearchResult> allChats(ChatMapRuntime runtime) {
+        return runtime.services().searchService().searchResults("");
     }
 
     private static void restoreLogDirectoryProperty(String value) {

@@ -11,7 +11,6 @@ import chatmap.domain.Chat;
 import chatmap.domain.ChatSummary;
 import chatmap.domain.ConversationInventory;
 import chatmap.domain.Project;
-import chatmap.domain.SearchResult;
 import chatmap.domain.Tag;
 import chatmap.application.model.ChatExportModel;
 import chatmap.application.service.ExportService;
@@ -31,14 +30,12 @@ import chatmap.application.service.SearchService;
 import chatmap.app.ServiceGraph;
 import chatmap.application.service.SummaryService;
 import chatmap.application.service.TagService;
-import chatmap.application.support.Locks;
 
 /** Coordinates application operations without depending on JavaFX widgets. */
 public final class ChatMapController {
 
     private final ImportService importService;
     private final ExportService exportService;
-    private final SearchService searchService;
     private final ProjectService projectService;
     private final TagService tagService;
     private final SummaryService summaryService;
@@ -47,22 +44,11 @@ public final class ChatMapController {
     private final ConversationInventoryService conversationInventoryService;
     private final PromptService promptService;
     private final PromptRouterService promptRouterService;
-    private final ChatListState listState;
-    
-    /**
-     * Lock protecting {@link #listState} and {@link #filterCriteria}.
-     * INVARIANT: Never acquire this lock while holding a repository connection lock.
-     * To prevent deadlocks, always run database queries before acquiring this lock, 
-     * or release this lock before making a database query.
-     */
-    private final Object stateLock = new Object();
-
-    private ChatFilterCriteria filterCriteria = ChatFilterCriteria.EMPTY;
+    private final ChatListCoordinator chatList;
 
     private ChatMapController(Builder builder) {
         importService = builder.importService;
         exportService = builder.exportService;
-        searchService = builder.searchService;
         projectService = builder.projectService;
         tagService = builder.tagService;
         summaryService = builder.summaryService;
@@ -71,7 +57,7 @@ public final class ChatMapController {
         conversationInventoryService = builder.conversationInventoryService;
         promptService = builder.promptService;
         promptRouterService = builder.promptRouterService;
-        listState = new ChatListState();
+        chatList = new ChatListCoordinator(builder.searchService);
     }
 
     /** Wires the controller from the shared {@link ServiceGraph} — the production path. */
@@ -177,38 +163,17 @@ public final class ChatMapController {
         }
     }
 
-    public ChatFilterCriteria filterCriteria() {
-        return locked(() -> filterCriteria);
-    }
-
     public ChatListState.Snapshot loadAllChats() {
-        List<SearchResult> results = searchService.searchResults("");
-        return locked(() -> {
-            filterCriteria = ChatFilterCriteria.EMPTY;
-            return listState.showAll(results, "Loaded " + results.size() + " chats.");
-        });
+        return chatList.loadAll();
     }
 
     public ChatListState.Snapshot searchChats(String query) {
-        ChatFilterCriteria criteria = locked(() -> {
-            filterCriteria = filterCriteria.withQuery(query);
-            return filterCriteria;
-        });
-        if (criteria.isEmpty()) {
-            return loadAllChats();
-        }
-        List<SearchResult> matches = searchService.searchResults(criteria.query(), criteria.toSearchOptions());
-        return locked(() -> listState.showSearchResults(matches, formatMatchStatus(matches.size())));
+        return chatList.search(query);
     }
 
     public ChatListState.Snapshot importFile(Path file) throws IOException {
         Chat imported = importService.importFile(file);
-        List<SearchResult> results = searchService.searchResults("");
-        return locked(() -> {
-            filterCriteria = ChatFilterCriteria.EMPTY;
-            listState.showAll(results, "Imported " + imported.title());
-            return listState.select(imported.id());
-        });
+        return chatList.reset("Imported " + imported.title(), imported.id());
     }
 
     public ChatListState.Snapshot importChatGptArchive(Path zipFile) throws Exception {
@@ -216,11 +181,7 @@ public final class ChatMapController {
             throw new IllegalStateException("ChatGPT archive import is not configured.");
         }
         BulkImportResult result = archiveImportService.importArchive(zipFile);
-        List<SearchResult> results = searchService.searchResults("");
-        return locked(() -> {
-            filterCriteria = ChatFilterCriteria.EMPTY;
-            return listState.showAll(results, result.summary());
-        });
+        return chatList.reset(result.summary());
     }
 
     public ConversationInventory conversationInventory() throws Exception {
@@ -261,7 +222,7 @@ public final class ChatMapController {
     }
 
     public ChatListState.Snapshot selectChat(long chatId) {
-        return locked(() -> listState.select(chatId));
+        return chatList.select(chatId);
     }
 
     /**
@@ -272,12 +233,7 @@ public final class ChatMapController {
      */
     public ChatListState.Snapshot fetchLatestChat() throws Exception {
         LiveChatFetchService.Resolution resolution = liveChatFetchService.resolve(null);
-        List<SearchResult> results = searchService.searchResults("");
-        return locked(() -> {
-            filterCriteria = ChatFilterCriteria.EMPTY;
-            listState.showAll(results, "Using " + resolution.how());
-            return listState.select(resolution.chatId());
-        });
+        return chatList.reset("Using " + resolution.how(), resolution.chatId());
     }
 
     /**
@@ -324,12 +280,7 @@ public final class ChatMapController {
     }
 
     public ChatListState.Snapshot filterByProject(long projectId) {
-        ChatFilterCriteria criteria = locked(() -> {
-            filterCriteria = filterCriteria.withProjectId(projectId);
-            return filterCriteria;
-        });
-        List<SearchResult> matches = searchService.searchResults(criteria.query(), criteria.toSearchOptions());
-        return locked(() -> listState.showSearchResults(matches, formatFilterStatus(matches.size())));
+        return chatList.filter(criteria -> criteria.withProjectId(projectId));
     }
 
     public ChatListState.Snapshot addRelatedProject(long chatId, long projectId) {
@@ -347,12 +298,7 @@ public final class ChatMapController {
     }
 
     public ChatListState.Snapshot filterByRelatedProject(long projectId) {
-        ChatFilterCriteria criteria = locked(() -> {
-            filterCriteria = filterCriteria.withRelatedProjectId(projectId);
-            return filterCriteria;
-        });
-        List<SearchResult> matches = searchService.searchResults(criteria.query(), criteria.toSearchOptions());
-        return locked(() -> listState.showSearchResults(matches, formatFilterStatus(matches.size())));
+        return chatList.filter(criteria -> criteria.withRelatedProjectId(projectId));
     }
 
     public List<Tag> listTags() {
@@ -374,12 +320,7 @@ public final class ChatMapController {
     }
 
     public ChatListState.Snapshot filterByTag(long tagId) {
-        ChatFilterCriteria criteria = locked(() -> {
-            filterCriteria = filterCriteria.withTagId(tagId);
-            return filterCriteria;
-        });
-        List<SearchResult> matches = searchService.searchResults(criteria.query(), criteria.toSearchOptions());
-        return locked(() -> listState.showSearchResults(matches, formatFilterStatus(matches.size())));
+        return chatList.filter(criteria -> criteria.withTagId(tagId));
     }
 
     public ChatListState.Snapshot clearFilters() {
@@ -387,24 +328,8 @@ public final class ChatMapController {
     }
 
     private ChatListState.Snapshot refreshCurrent(String statusText, long selectedChatId) {
-        ChatFilterCriteria criteria = locked(() -> filterCriteria);
-        List<SearchResult> matches = searchService.searchResults(criteria.query(), criteria.toSearchOptions());
-        
-        return locked(() -> {
-            if (filterCriteria.isEmpty()) {
-                listState.showAll(matches, statusText);
-            } else {
-                listState.showSearchResults(matches, statusText);
-            }
-            return listState.select(selectedChatId);
-        });
+        return chatList.refresh(statusText, selectedChatId);
     }
-
-    private <T, E extends Exception> T locked(Locks.Work<T, E> work) throws E {
-        return Locks.locked(stateLock, work);
-    }
-
-
 
     private static String requireName(String name, String label) {
         String trimmed = name == null ? "" : name.trim();
@@ -412,24 +337,5 @@ public final class ChatMapController {
             throw new IllegalArgumentException(label + " is required.");
         }
         return trimmed;
-    }
-
-    private static String formatMatchStatus(int matches) {
-        return countLabel(matches, "No matches", "1 match", " matches");
-    }
-
-    private static String formatFilterStatus(int matches) {
-        return countLabel(matches, "No chats", "1 chat", " chats");
-    }
-
-    /** Pluralized count label: {@code none} at 0, {@code singular} at 1, else {@code count + plural}. */
-    private static String countLabel(int count, String none, String singular, String plural) {
-        if (count == 0) {
-            return none;
-        }
-        if (count == 1) {
-            return singular;
-        }
-        return count + plural;
     }
 }

@@ -57,6 +57,17 @@ class ArchitectureBoundaryTest {
     }
 
     @Test
+    void compositionRootDoesNotDependOnPresentation() throws IOException {
+        List<SourceFile> compositionSources = sourcesIn("chatmap.app");
+
+        assertFalse(compositionSources.isEmpty(), "No chatmap.app sources were found");
+        for (SourceFile source : compositionSources) {
+            assertFalse(source.text().contains("import chatmap.presentation."),
+                    () -> source.path() + " makes the composition root depend on presentation");
+        }
+    }
+
+    @Test
     void productionPackagesDoNotDependOnA2aExperiment() throws IOException {
         for (SourceFile source : allSources()) {
             if (source.packageName().equals("chatmap.a2a.experiment")
