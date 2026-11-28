@@ -6,7 +6,7 @@ provenance: git-history
 ---
 # ChatMap Working Context
 
-**Updated:** 2026-11-26
+**Updated:** 2026-11-28
 **Authority:** current operational state; update or replace this file as work changes
 
 ## Purpose
@@ -15,6 +15,26 @@ ChatMap imports, preserves, searches, organizes, and exports conversations. Its
 long-term purpose is to produce durable semantic knowledge from those
 conversations and keep that knowledge current while retaining provenance and
 history.
+
+## Incremental inversion (2026-11-28)
+
+A four-step restructuring is in progress; steps 1 and 2 are merged to
+`master` and pushed (`a089e21`).
+
+1. Done (`f2a1579`): centralize SQLite persistence composition.
+2. Done (`a089e21`): the A2A/Quarkus experiment is its own `:experiment`
+   Gradle subproject that depends on core's jar; core compiles with no
+   Quarkus, A2A, or Jakarta on its classpath. Core stays the root project
+   (shape A). Core's `lib/` stays checked in; `experiment/lib/` is generated,
+   so run `./gradlew eclipse` once after checkout before opening that project.
+   Detail: `handoffs/chatmap-experiment-subproject-split-handoff-2026-11-26.md`.
+3. Next: slim `ChatMapController`.
+4. Later: add an ArchUnit or Checkstyle ImportControl boundary test (ArchUnit
+   is a new dependency and needs Ray's approval); the existing source-level
+   `ArchitectureBoundaryTest` remains in place.
+
+Ray does not oppose a Gradle multi-project split; the earlier friction was
+Gradle+Eclipse integration, not the split itself.
 
 ## Current checkpoint and focus (2026-11-04)
 
@@ -100,8 +120,9 @@ and skills will probably belong in `dotmdfiles` once their form is established.
    Making it queryable is an architectural change; do not implement without
    Ray's go-ahead.
 4. Decide whether to wire `A2aTaskRecorder` into the production path or keep A2A
-   recording bounded to the experiment (it is currently exercised only by
-   `ModelRecordingClient` against an isolated temporary ChatMap home).
+   recording bounded to the experiment (it now lives in the `:experiment`
+   subproject and is exercised only by `ModelRecordingClient` against an
+   isolated temporary ChatMap home).
 5. Change all filenames to lower case when practical.
 6. Investigate real-time capture for the live web-CDP providers (Claude,
    ChatGPT, Gemini web). Today `latestChat()` is a single on-demand snapshot per
@@ -129,17 +150,17 @@ and skills will probably belong in `dotmdfiles` once their form is established.
 - a general scheduler, router, permissions framework, or agent harness
 - full semantic-extraction implementation
 - embeddings, semantic search, and broad UI redesign
-- layer-boundary enforcement (e.g. domain cannot import infrastructure) via
-  an ArchUnit test or Checkstyle ImportControl, in preference to a Gradle
-  multi-project split, which Ray does not want
 - automated detection of stale ordinary copies deployed from dotmdfiles; this
   remains a dotmdfiles/System deployment concern unless a ChatMap catalog
   experiment later demonstrates a useful continuity role
 
 ## Next Action
 
-Review the completed isolated MCP slice and its final handoff. The smallest
-optional follow-up is a separately authorized live-read feasibility test that
+Step 3 of the incremental inversion: slim `ChatMapController`. Read
+`design.md` first; it is an architectural change.
+
+Parked MCP follow-up: review the completed isolated MCP slice and its final
+handoff. The smallest optional follow-up is a separately authorized live-read feasibility test that
 first defines backup/concurrency safeguards and observes WAL coordination-file
 behavior; no live home has been accessed or authorized here. Before any such
 test, consider reducing response duplication and avoiding retrieval of a large
