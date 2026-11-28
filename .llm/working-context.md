@@ -18,8 +18,8 @@ history.
 
 ## Incremental inversion (2026-11-28)
 
-A four-step restructuring is in progress; steps 1 and 2 are merged to
-`master` and pushed (`a089e21`).
+A four-step restructuring is in progress; steps 1 through 3 are merged to
+`master` and pushed (`86d30f4`).
 
 1. Done (`f2a1579`): centralize SQLite persistence composition.
 2. Done (`a089e21`): the A2A/Quarkus experiment is its own `:experiment`
@@ -28,10 +28,21 @@ A four-step restructuring is in progress; steps 1 and 2 are merged to
    (shape A). Core's `lib/` stays checked in; `experiment/lib/` is generated,
    so run `./gradlew eclipse` once after checkout before opening that project.
    Detail: `handoffs/chatmap-experiment-subproject-split-handoff-2026-11-26.md`.
-3. Next: slim `ChatMapController`.
-4. Later: add an ArchUnit or Checkstyle ImportControl boundary test (ArchUnit
+3. Done (`86d30f4`): `ChatMapRuntime` exposes `services()` and no longer
+   builds the controller, so `chatmap.app` does not import presentation
+   (enforced in `ArchitectureBoundaryTest`). `ChatListCoordinator` owns list
+   state, filter criteria, the state lock, and status labels; the controller
+   delegates to it. `ChatMapControllerFactory` was removed. The Builder and
+   pass-through methods remain. "Loaded 1 chats." pluralization is preserved.
+4. Next: add an ArchUnit or Checkstyle ImportControl boundary test (ArchUnit
    is a new dependency and needs Ray's approval); the existing source-level
    `ArchitectureBoundaryTest` remains in place.
+
+Build note (2026-11-28, cause not confirmed): Gradle repeatedly failed with
+"Unable to delete directory" under `build/` and `experiment/build/` while
+Gradle 9.1 and wrapper 9.8 daemons were both running. Suspected cause is
+cross-daemon directory handles; using one Gradle version consistently should
+avoid it.
 
 Ray does not oppose a Gradle multi-project split; the earlier friction was
 Gradle+Eclipse integration, not the split itself.
@@ -156,8 +167,8 @@ and skills will probably belong in `dotmdfiles` once their form is established.
 
 ## Next Action
 
-Step 3 of the incremental inversion: slim `ChatMapController`. Read
-`design.md` first; it is an architectural change.
+Step 4 of the incremental inversion: a layer-boundary test using ArchUnit or
+Checkstyle ImportControl. Ask before adding ArchUnit.
 
 Parked MCP follow-up: review the completed isolated MCP slice and its final
 handoff. The smallest optional follow-up is a separately authorized live-read feasibility test that
