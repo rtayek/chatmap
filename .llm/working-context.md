@@ -18,8 +18,8 @@ history.
 
 ## Incremental inversion (2026-11-28)
 
-A four-step restructuring is in progress; steps 1 through 3 are merged to
-`master` and pushed (`86d30f4`).
+The four-step restructuring is complete; all steps are merged to `master`
+and pushed (`887591e`).
 
 1. Done (`f2a1579`): centralize SQLite persistence composition.
 2. Done (`a089e21`): the A2A/Quarkus experiment is its own `:experiment`
@@ -30,13 +30,26 @@ A four-step restructuring is in progress; steps 1 through 3 are merged to
    Detail: `handoffs/chatmap-experiment-subproject-split-handoff-2026-11-26.md`.
 3. Done (`86d30f4`): `ChatMapRuntime` exposes `services()` and no longer
    builds the controller, so `chatmap.app` does not import presentation
-   (enforced in `ArchitectureBoundaryTest`). `ChatListCoordinator` owns list
+   (now enforced by ImportControl, step 4). `ChatListCoordinator` owns list
    state, filter criteria, the state lock, and status labels; the controller
    delegates to it. `ChatMapControllerFactory` was removed. The Builder and
    pass-through methods remain. "Loaded 1 chats." pluralization is preserved.
-4. Next: add an ArchUnit or Checkstyle ImportControl boundary test (ArchUnit
-   is a new dependency and needs Ray's approval); the existing source-level
-   `ArchitectureBoundaryTest` remains in place.
+4. Done (`887591e`): Checkstyle ImportControl
+   (`config/checkstyle/import-control.xml`, error severity, production
+   sources only) enforces the layer rules: domain imports no other ChatMap
+   package; application imports only application and domain; infrastructure
+   imports neither presentation nor app; infrastructure.persistence does not
+   import application.service; presentation does not import infrastructure;
+   app does not import presentation. Chosen over ArchUnit to avoid a new
+   dependency; it checks import statements only, not inline fully qualified
+   names. `ArchitectureBoundaryTest` keeps only the four checks ImportControl
+   cannot express. Each rule was verified to reject a planted violation.
+
+Open: `src/chatmap/anExperiment/Enums.java` (`package anExperiment`),
+`src/chatmap/facets/Facets.java` (`package junk`), and
+`src/chatmap/util/HandoffWatcher.java` (`package handoff`) declare packages
+outside `chatmap` and are excluded from ImportControl by its `path` regex.
+Ray to decide whether to fix, move, or delete them; then drop the exclusion.
 
 Build note (2026-11-28, cause not confirmed): Gradle repeatedly failed with
 "Unable to delete directory" under `build/` and `experiment/build/` while
@@ -167,8 +180,9 @@ and skills will probably belong in `dotmdfiles` once their form is established.
 
 ## Next Action
 
-Step 4 of the incremental inversion: a layer-boundary test using ArchUnit or
-Checkstyle ImportControl. Ask before adding ArchUnit.
+The incremental inversion is complete; no next step is committed. Smallest
+open item: Ray's decision on the three misplaced source files listed under
+"Incremental inversion".
 
 Parked MCP follow-up: review the completed isolated MCP slice and its final
 handoff. The smallest optional follow-up is a separately authorized live-read feasibility test that
