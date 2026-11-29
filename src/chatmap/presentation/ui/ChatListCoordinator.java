@@ -1,6 +1,7 @@
 package chatmap.presentation.ui;
 
 import java.util.List;
+import java.util.function.Supplier;
 import java.util.function.UnaryOperator;
 
 import chatmap.application.service.SearchService;
@@ -10,9 +11,13 @@ import chatmap.domain.SearchResult;
 /**
  * Owns the chat list and its active filter, re-querying search after each change.
  *
- * <p>INVARIANT: {@link #stateLock} is never held during a search query. Queries run
- * first and only the state update is locked, so a repository connection lock is
- * never acquired while holding this one.
+ * <p>Every operation that queries holds {@link #operationLock} from reading the criteria
+ * through applying the results, so a slow query cannot overwrite the results of a
+ * newer criteria change. Lock order is {@code operationLock} then the repository
+ * connection lock; no repository or transaction code calls back into presentation.
+ *
+ * <p>INVARIANT: {@link #stateLock} is never held during a search query, so the
+ * query-free {@link #select} and {@link #snapshot} never wait behind one.
  */
 final class ChatListCoordinator {
 
@@ -25,58 +30,74 @@ final class ChatListCoordinator {
     }
 
     ChatListState.Snapshot loadAll() {
-        List<SearchResult> results = allChats();
-        return locked(() -> {
-            filterCriteria = ChatFilterCriteria.EMPTY;
-            return listState.showAll(results, "Loaded " + results.size() + " chats.");
+        return serialized(() -> {
+            List<SearchResult> results = allChats();
+            return locked(() -> {
+                filterCriteria = ChatFilterCriteria.EMPTY;
+                return listState.showAll(results, "Loaded " + results.size() + " chats.");
+            });
         });
     }
 
     ChatListState.Snapshot reset(String statusText) {
-        List<SearchResult> results = allChats();
-        return locked(() -> {
-            filterCriteria = ChatFilterCriteria.EMPTY;
-            return listState.showAll(results, statusText);
+        return serialized(() -> {
+            List<SearchResult> results = allChats();
+            return locked(() -> {
+                filterCriteria = ChatFilterCriteria.EMPTY;
+                return listState.showAll(results, statusText);
+            });
         });
     }
 
     ChatListState.Snapshot reset(String statusText, long selectedChatId) {
-        List<SearchResult> results = allChats();
-        return locked(() -> {
-            filterCriteria = ChatFilterCriteria.EMPTY;
-            listState.showAll(results, statusText);
-            return listState.select(selectedChatId);
+        return serialized(() -> {
+            List<SearchResult> results = allChats();
+            return locked(() -> {
+                filterCriteria = ChatFilterCriteria.EMPTY;
+                listState.showAll(results, statusText);
+                return listState.select(selectedChatId);
+            });
         });
     }
 
     ChatListState.Snapshot search(String query) {
-        ChatFilterCriteria criteria = refine(current -> current.withQuery(query));
-        if (criteria.isEmpty()) {
-            return loadAll();
-        }
-        List<SearchResult> matches = matching(criteria);
-        return locked(() -> listState.showSearchResults(matches, matchStatus(matches.size())));
+        return serialized(() -> {
+            ChatFilterCriteria criteria = refine(current -> current.withQuery(query));
+            if (criteria.isEmpty()) {
+                return loadAll();
+            }
+            List<SearchResult> matches = matching(criteria);
+            return locked(() -> listState.showSearchResults(matches, matchStatus(matches.size())));
+        });
     }
 
     ChatListState.Snapshot filter(UnaryOperator<ChatFilterCriteria> refinement) {
-        List<SearchResult> matches = matching(refine(refinement));
-        return locked(() -> listState.showSearchResults(matches, filterStatus(matches.size())));
+        return serialized(() -> {
+            List<SearchResult> matches = matching(refine(refinement));
+            return locked(() -> listState.showSearchResults(matches, filterStatus(matches.size())));
+        });
     }
 
     ChatListState.Snapshot refresh(String statusText, long selectedChatId) {
-        List<SearchResult> matches = matching(filterCriteria());
-        return locked(() -> {
-            if (filterCriteria.isEmpty()) {
-                listState.showAll(matches, statusText);
-            } else {
-                listState.showSearchResults(matches, statusText);
-            }
-            return listState.select(selectedChatId);
+        return serialized(() -> {
+            List<SearchResult> matches = matching(filterCriteria());
+            return locked(() -> {
+                if (filterCriteria.isEmpty()) {
+                    listState.showAll(matches, statusText);
+                } else {
+                    listState.showSearchResults(matches, statusText);
+                }
+                return listState.select(selectedChatId);
+            });
         });
     }
 
     ChatListState.Snapshot select(long chatId) {
         return locked(() -> listState.select(chatId));
+    }
+
+    ChatListState.Snapshot snapshot() {
+        return locked(listState::snapshot);
     }
 
     private ChatFilterCriteria refine(UnaryOperator<ChatFilterCriteria> refinement) {
@@ -96,6 +117,12 @@ final class ChatListCoordinator {
 
     private <T, E extends Exception> T locked(Locks.Work<T, E> work) throws E {
         return Locks.locked(stateLock, work);
+    }
+
+    private <T> T serialized(Supplier<T> operation) {
+        synchronized (operationLock) {
+            return operation.get();
+        }
     }
 
     private static String matchStatus(int matches) {
@@ -119,6 +146,7 @@ final class ChatListCoordinator {
 
     private final SearchService searchService;
     private final ChatListState listState = new ChatListState();
+    private final Object operationLock = new Object();
     private final Object stateLock = new Object();
     private ChatFilterCriteria filterCriteria = ChatFilterCriteria.EMPTY;
 }
