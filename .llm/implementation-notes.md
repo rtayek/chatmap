@@ -14,8 +14,6 @@ never need to change because of anything in here.
 
 ```text
 src/chatmap
-├── a2a
-│   └── experiment — bounded A2A server, clients, recorder, and semantic probe
 ├── app
 │   ├── application bootstrap and composition roots
 │   ├── service graph and optional-integration wiring
@@ -40,12 +38,56 @@ src/chatmap
 └── presentation
     ├── cli  — import, inventory, prompt, handoff, and lifecycle entry points
     ├── mcp  — bounded read-only stdio tools and direct CLI entry point
-    └── ui   — JavaFX application, controller, view construction, and UI state
+    └── ui   — JavaFX application, controller, chat-list coordinator, view construction, and UI state
 ```
 
-The standalone `handoff.HandoffWatcher` remains outside the main `chatmap`
-package. It is a transport utility that collects stable handoff files into an
-inbox; it does not interpret or route their contents.
+`HandoffWatcher` is a transport utility that collects stable handoff files into
+an inbox; it does not interpret or route their contents. Its source is
+`src/chatmap/util/HandoffWatcher.java` but it declares `package handoff`, run
+by the `handoffWatcher` Gradle task. Two other files also declare packages
+outside `chatmap`: `src/chatmap/anExperiment/Enums.java` (`anExperiment`) and
+`src/chatmap/facets/Facets.java` (`junk`). All three are kept by Ray's
+decision.
+
+## Gradle Projects
+
+Core is the root Gradle project. The bounded A2A experiment
+(`chatmap.a2a.experiment`: server, clients, recorder, and semantic probe) is
+the `:experiment` subproject under `experiment/`, which depends on core's jar;
+core's classpath has no Quarkus, A2A, or Jakarta artifacts. Core's `lib/` is
+checked in so Eclipse opens core without running Gradle; `experiment/lib/` is
+generated, so run `./gradlew eclipse` once after checkout before opening the
+experiment in Eclipse.
+
+## Layer Boundaries
+
+Checkstyle ImportControl (`config/checkstyle/import-control.xml`, error
+severity, production sources only) enforces:
+
+* domain imports no other ChatMap package
+* application imports only application and domain
+* infrastructure imports neither presentation nor app
+* infrastructure.persistence does not import application.service
+* presentation does not import infrastructure
+* app (the composition root) does not import presentation
+* `java.sql`, `javax.sql`, and `org.sqlite` appear only in
+  infrastructure.persistence; the experiment's `A2aTaskRecorder` has a
+  class-level exemption for `java.sql.SQLException`
+
+ImportControl checks import statements only, not inline fully qualified names.
+The three files outside `chatmap` are excluded by the check's `path` regex.
+`ArchitectureBoundaryTest` covers what ImportControl cannot express: the A2A
+experiment boundary, JavaFX confinement, the removed `StandardCliBackend`, and
+the `LlmResponse` default.
+
+## Chat-List Concurrency
+
+`ChatListCoordinator` owns the chat list and filter criteria. Each querying
+operation holds an operation lock from reading the criteria through applying
+the results, so a backend-lane refresh cannot overwrite a newer filter. The
+inner state lock is never held during a query, so `select` and `snapshot`
+never wait behind one. Lock order is operation lock, then repository
+connection lock.
 
 ## Technology Choices
 
@@ -54,8 +96,8 @@ inbox; it does not interpret or route their contents.
 * Storage: SQLite (sqlite-jdbc 3.53.2.0)
 * Search: SQLite FTS5
 * Browser Automation: Chrome DevTools Protocol
-* Agent Protocol: A2A 1.0 using Java SDK 1.3.0.Final and JSON-RPC
-* A2A Server Runtime: Quarkus 3.39.1 reference JSON-RPC server
+* Agent Protocol (`:experiment` only): A2A 1.0 using Java SDK 1.3.0.Final and JSON-RPC
+* A2A Server Runtime (`:experiment` only): Quarkus 3.39.1 reference JSON-RPC server
 * Model Context Protocol: official Java SDK 2.1.0 (`mcp-core` and
   `mcp-json-jackson2`), stdio transport only
 * Quality Assurance: JUnit 5, JaCoCo, Checkstyle, PMD, SpotBugs (`./gradlew check`)

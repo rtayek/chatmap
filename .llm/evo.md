@@ -69,8 +69,9 @@ existing lifecycle ledger through an isolated ChatMap home. A2A remains an
 adapter boundary. ChatMap is a durable ledger and status system, not a general
 orchestrator. Successful A2A completion does not establish semantic correctness.
 A2A was selected as the agent-to-agent wire protocol, with MCP complementary,
-ACP absorbed into A2A, and ANP deferred. The experiment source now lives in
-`chatmap.a2a.experiment` on `master`. `A2aTaskRecorder` is tested but exercised
+ACP absorbed into A2A, and ANP deferred. The experiment source lives in
+`chatmap.a2a.experiment` in the `:experiment` Gradle subproject (see Layering
+Inversion below). `A2aTaskRecorder` is tested but exercised
 only by `ModelRecordingClient` against an isolated temporary home; wiring it
 into the production path is an open decision. Experiment detail:
 `handoffs/a2a-experiment-findings.md`.
@@ -86,6 +87,34 @@ conversations, selected project context, and provenance. This proves bounded
 connectivity and supported continuity on a fixture, not semantic quality or
 production readiness. See
 `handoffs/chatmap-first-read-only-mcp-final-handoff-2026-10-30.md`.
+
+## Layering Inversion (2026-11)
+
+Four incremental steps made dependencies point inward and gave the layer
+rules enforcement. Current facts are in `implementation-notes.md`.
+
+1. Storage-neutral persistence ports (`9522fcc`) and centralized SQLite
+   construction (`f2a1579`): application code uses its own storage contracts
+   and `StorageException`/`StorageConflictException`; SQLite implements them,
+   and connection ownership and repository construction live together.
+2. The A2A/Quarkus experiment became the `:experiment` Gradle subproject
+   (`a089e21`), so core carries none of its framework dependencies. Core stayed
+   the root project to limit Gradle+Eclipse friction; Ray does not oppose a
+   multi-project split as such. Detail:
+   `handoffs/chatmap-experiment-subproject-split-handoff-2026-11-26.md`.
+3. `ChatMapRuntime` stopped building the presentation controller, and
+   `ChatListCoordinator` took sole ownership of chat-list state (`86d30f4`).
+   The controller's Builder, pass-through methods, and `ServiceGraph`
+   constructor were kept as an acceptable incremental compromise.
+4. Checkstyle ImportControl enforces the layer rules (`887591e`), chosen over
+   ArchUnit to avoid a new dependency; overlapping source-text checks were
+   removed from `ArchitectureBoundaryTest`.
+
+Follow-ups from an independent review through `7d88fe0`: JDBC and SQLite
+imports were confined to infrastructure.persistence (`4efc90f`), and an
+inherited stale-results race in the chat list was fixed with an operation
+monitor rather than a revision counter, with a reproducing concurrency test
+(`a7a4d99`). The review recommended pausing broad restructuring.
 
 ## Governing-Instruction Consolidation
 

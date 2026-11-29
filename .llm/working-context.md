@@ -16,54 +16,24 @@ long-term purpose is to produce durable semantic knowledge from those
 conversations and keep that knowledge current while retaining provenance and
 history.
 
-## Incremental inversion (2026-11-28)
+## Architecture checkpoint (2026-11-28)
 
-The four-step restructuring is complete; all steps are merged to `master`
-and pushed (`887591e`).
+The layering inversion and its review follow-ups are complete on `master`;
+broad restructuring is paused. History is in `evo.md` (Layering Inversion);
+current architecture facts, boundary rules, and the chat-list locking scheme
+are in `implementation-notes.md`.
 
-1. Done (`f2a1579`): centralize SQLite persistence composition.
-2. Done (`a089e21`): the A2A/Quarkus experiment is its own `:experiment`
-   Gradle subproject that depends on core's jar; core compiles with no
-   Quarkus, A2A, or Jakarta on its classpath. Core stays the root project
-   (shape A). Core's `lib/` stays checked in; `experiment/lib/` is generated,
-   so run `./gradlew eclipse` once after checkout before opening that project.
-   Detail: `handoffs/chatmap-experiment-subproject-split-handoff-2026-11-26.md`.
-3. Done (`86d30f4`): `ChatMapRuntime` exposes `services()` and no longer
-   builds the controller, so `chatmap.app` does not import presentation
-   (now enforced by ImportControl, step 4). `ChatListCoordinator` owns list
-   state, filter criteria, the state lock, and status labels; the controller
-   delegates to it. `ChatMapControllerFactory` was removed. The Builder and
-   pass-through methods remain. "Loaded 1 chats." pluralization is preserved.
-4. Done (`887591e`): Checkstyle ImportControl
-   (`config/checkstyle/import-control.xml`, error severity, production
-   sources only) enforces the layer rules: domain imports no other ChatMap
-   package; application imports only application and domain; infrastructure
-   imports neither presentation nor app; infrastructure.persistence does not
-   import application.service; presentation does not import infrastructure;
-   app does not import presentation. Chosen over ArchUnit to avoid a new
-   dependency; it checks import statements only, not inline fully qualified
-   names. `ArchitectureBoundaryTest` keeps only the four checks ImportControl
-   cannot express. Each rule was verified to reject a planted violation.
+Open:
 
-Open: `src/chatmap/anExperiment/Enums.java` (`package anExperiment`),
-`src/chatmap/facets/Facets.java` (`package junk`), and
-`src/chatmap/util/HandoffWatcher.java` (`package handoff`) declare packages
-outside `chatmap` and are excluded from ImportControl by its `path` regex.
-Ray decided on 2026-11-28 to keep all three for now; do not delete them.
-`HandoffWatcher` is a live tool, not junk: it has the `handoffWatcher` Gradle
-run task (`mainClass` `handoff.HandoffWatcher`) and the test
-`tst/handoff/HandoffWatcherTestCase.java`. `Enums` has
-`tst/anExperiment/EnumsTest.java`. `Facets` has no references. If they are
-later moved under `chatmap`, drop the `path` exclusion.
-
-Build note (2026-11-28, cause not confirmed): Gradle repeatedly failed with
-"Unable to delete directory" under `build/` and `experiment/build/` while
-Gradle 9.1 and wrapper 9.8 daemons were both running. Suspected cause is
-cross-daemon directory handles; using one Gradle version consistently should
-avoid it.
-
-Ray does not oppose a Gradle multi-project split; the earlier friction was
-Gradle+Eclipse integration, not the split itself.
+- `HandoffWatcher`, `Enums`, and `Facets` declare packages outside `chatmap`
+  and are excluded from ImportControl. Ray decided to keep them for now; do
+  not delete them. `HandoffWatcher` is a live tool with a Gradle task and test.
+- The experiment's `A2aTaskRecorder` imports `java.sql.SQLException`, likely a
+  leftover from the storage-neutral migration; ImportControl exempts it by
+  class.
+- Build (cause not confirmed): Gradle repeatedly failed with "Unable to
+  delete directory" under `build/` while Gradle 9.1 and wrapper 9.8 daemons
+  both ran. Use one Gradle version consistently.
 
 ## Current checkpoint and focus (2026-11-04)
 
@@ -81,22 +51,14 @@ Gradle+Eclipse integration, not the split itself.
   and fixture-declared. The B-corpus is development evidence, not blind
   validation or proof of model quality. No new corpus, model run, or evaluator
   v4 is the next action.
-- The first small read-only MCP slice is implemented on `master` at `b8cd525`.
-  `master`, `origin/master`, and the retained `feature/read-only-mcp` branch
-  currently point to that commit (the stale-branch fix from 2026-11-04). It
+- The first small read-only MCP slice was adopted on `master` at `b8cd525`;
+  the retained `feature/read-only-mcp` branch still points there. It
   exposes only `searchChats`, `readChatMessages`, and `readWorkingContext` over
   stdio; external runtimes still own execution. Semantic extraction, trace
   ingestion, graph UI, A2A productization, scheduling, and native-memory
   synchronization remain outside this slice. Adopted-change detail is in
   `evo.md`; full handoff is
   `handoffs/chatmap-first-read-only-mcp-final-handoff-2026-10-30.md`.
-- Test evidence for the slice: isolated synthetic fixture and real MCP protocol
-  tests passed; a fresh Codex CLI session used the three tools in four calls and
-  correctly cited messages 1002, 2001, and 2002 plus the working-context
-  path/hash; the full Gradle gate passed 650 tests with 4 skipped. This proves
-  bounded connectivity and supported continuity on the fixture, not semantic
-  quality, improvement over a baseline, scalability, or live concurrent-WAL
-  behavior.
 
 ## Filed evidence (moved from this file on 2026-11-26)
 
@@ -185,9 +147,8 @@ and skills will probably belong in `dotmdfiles` once their form is established.
 
 ## Next Action
 
-The incremental inversion is complete; no next step is committed. The three
-misplaced source files listed under "Incremental inversion" are kept for now
-by Ray's decision.
+No next step is committed; broad restructuring is paused (see Architecture
+checkpoint).
 
 Parked MCP follow-up: review the completed isolated MCP slice and its final
 handoff. The smallest optional follow-up is a separately authorized live-read feasibility test that
