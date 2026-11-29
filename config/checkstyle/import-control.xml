@@ -1,0 +1,34 @@
+<?xml version="1.0"?>
+<!DOCTYPE import-control PUBLIC
+    "-//Checkstyle//DTD ImportControl Configuration 1.4//EN"
+    "https://checkstyle.org/dtds/import_control_1_4.dtd">
+<import-control pkg="chatmap" strategyOnMismatch="allowed">
+
+    <subpackage name="domain">
+        <allow pkg="chatmap.domain"/>
+        <disallow pkg="chatmap"/>
+    </subpackage>
+
+    <subpackage name="application">
+        <allow pkg="chatmap.application"/>
+        <allow pkg="chatmap.domain"/>
+        <disallow pkg="chatmap"/>
+    </subpackage>
+
+    <subpackage name="infrastructure">
+        <disallow pkg="chatmap.presentation"/>
+        <disallow pkg="chatmap.app"/>
+        <subpackage name="persistence">
+            <disallow pkg="chatmap.application.service"/>
+        </subpackage>
+    </subpackage>
+
+    <subpackage name="presentation">
+        <disallow pkg="chatmap.infrastructure"/>
+    </subpackage>
+
+    <subpackage name="app">
+        <disallow pkg="chatmap.presentation"/>
+    </subpackage>
+
+</import-control>

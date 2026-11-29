@@ -17,5 +17,10 @@
         <module name="EqualsHashCode"/>
         <module name="MissingOverride"/>
         <module name="MultipleVariableDeclarations"/>
+        <module name="ImportControl">
+            <property name="severity" value="error"/>
+            <property name="file" value="${config_loc}/import-control.xml"/>
+            <property name="path" value="[\\/]src[\\/]chatmap[\\/](?!anExperiment[\\/]|facets[\\/]|util[\\/])"/>
+        </module>
     </module>
 </module>

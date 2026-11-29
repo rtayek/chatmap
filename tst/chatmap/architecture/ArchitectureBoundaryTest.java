@@ -10,62 +10,13 @@ import java.util.List;
 
 import org.junit.jupiter.api.Test;
 
-/** Source-level dependency checks that require no architecture-test dependency. */
+/**
+ * Source-level checks that the Checkstyle ImportControl rules
+ * ({@code config/checkstyle/import-control.xml}) do not express.
+ */
 class ArchitectureBoundaryTest {
 
     private static final Path SOURCE_ROOT = Path.of("src");
-
-    @Test
-    void domainHasNoDependenciesOnOtherChatMapPackages() throws IOException {
-        List<SourceFile> domainSources = sourcesIn("chatmap.domain");
-
-        assertFalse(domainSources.isEmpty(), "No chatmap.domain sources were found");
-        for (SourceFile source : domainSources) {
-            assertFalse(source.text().contains("import chatmap."),
-                    () -> source.path() + " makes the domain depend on another ChatMap package");
-        }
-    }
-
-    @Test
-    void persistenceDoesNotDependOnApplicationOrPresentation() throws IOException {
-        List<SourceFile> persistenceSources = sourcesIn("chatmap.infrastructure.persistence.sqlite");
-
-        assertFalse(persistenceSources.isEmpty(), "No chatmap.infrastructure.persistence.sqlite sources were found");
-        for (SourceFile source : persistenceSources) {
-            assertFalse(source.text().contains("import chatmap.application.service."),
-                    () -> source.path() + " makes persistence depend on application services");
-            assertFalse(source.text().contains("import chatmap.presentation.ui."),
-                    () -> source.path() + " makes persistence depend on presentation");
-            assertFalse(source.text().contains("import chatmap.presentation.cli."),
-                    () -> source.path() + " makes persistence depend on CLI presentation");
-            assertFalse(source.text().contains("import chatmap.app."),
-                    () -> source.path() + " makes persistence depend on the composition root");
-        }
-    }
-
-    @Test
-    void applicationDoesNotDependOnInfrastructureOrPresentation() throws IOException {
-        List<SourceFile> applicationSources = sourcesIn("chatmap.application");
-
-        assertFalse(applicationSources.isEmpty(), "No chatmap.application sources were found");
-        for (SourceFile source : applicationSources) {
-            assertFalse(source.text().contains("import chatmap.infrastructure."),
-                    () -> source.path() + " makes application depend on infrastructure");
-            assertFalse(source.text().contains("import chatmap.presentation."),
-                    () -> source.path() + " makes application depend on presentation");
-        }
-    }
-
-    @Test
-    void compositionRootDoesNotDependOnPresentation() throws IOException {
-        List<SourceFile> compositionSources = sourcesIn("chatmap.app");
-
-        assertFalse(compositionSources.isEmpty(), "No chatmap.app sources were found");
-        for (SourceFile source : compositionSources) {
-            assertFalse(source.text().contains("import chatmap.presentation."),
-                    () -> source.path() + " makes the composition root depend on presentation");
-        }
-    }
 
     @Test
     void productionPackagesDoNotDependOnA2aExperiment() throws IOException {
@@ -92,17 +43,6 @@ class ArchitectureBoundaryTest {
     }
 
     @Test
-    void presentationDoesNotConstructInfrastructureAdapters() throws IOException {
-        List<SourceFile> presentationSources = sourcesIn("chatmap.presentation");
-
-        assertFalse(presentationSources.isEmpty(), "No chatmap.presentation sources were found");
-        for (SourceFile source : presentationSources) {
-            assertFalse(source.text().contains("import chatmap.infrastructure."),
-                    () -> source.path() + " bypasses the application or composition boundary");
-        }
-    }
-
-    @Test
     void cliExecutionDoesNotRestoreLegacyStandardBackend() {
         assertFalse(Files.exists(SOURCE_ROOT.resolve("chatmap/infrastructure/llm/StandardCliBackend.java")),
                 "StandardCliBackend is a removed legacy LlmBackend path; use provider-specific CliLlmProvider subclasses");
@@ -115,13 +55,6 @@ class ArchitectureBoundaryTest {
 
         assertFalse(text.contains("Channel.claudeCli, backendId.value(), \"default\""),
                 "LlmResponse must not silently label responses as Claude/default");
-    }
-
-    private static List<SourceFile> sourcesIn(String packagePrefix) throws IOException {
-        return allSources().stream()
-                .filter(source -> source.packageName().equals(packagePrefix)
-                        || source.packageName().startsWith(packagePrefix + "."))
-                .toList();
     }
 
     private static List<SourceFile> allSources() throws IOException {
