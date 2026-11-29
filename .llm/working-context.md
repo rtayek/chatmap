@@ -49,7 +49,12 @@ Open: `src/chatmap/anExperiment/Enums.java` (`package anExperiment`),
 `src/chatmap/facets/Facets.java` (`package junk`), and
 `src/chatmap/util/HandoffWatcher.java` (`package handoff`) declare packages
 outside `chatmap` and are excluded from ImportControl by its `path` regex.
-Ray to decide whether to fix, move, or delete them; then drop the exclusion.
+Ray decided on 2026-11-28 to keep all three for now; do not delete them.
+`HandoffWatcher` is a live tool, not junk: it has the `handoffWatcher` Gradle
+run task (`mainClass` `handoff.HandoffWatcher`) and the test
+`tst/handoff/HandoffWatcherTestCase.java`. `Enums` has
+`tst/anExperiment/EnumsTest.java`. `Facets` has no references. If they are
+later moved under `chatmap`, drop the `path` exclusion.
 
 Build note (2026-11-28, cause not confirmed): Gradle repeatedly failed with
 "Unable to delete directory" under `build/` and `experiment/build/` while
@@ -180,9 +185,9 @@ and skills will probably belong in `dotmdfiles` once their form is established.
 
 ## Next Action
 
-The incremental inversion is complete; no next step is committed. Smallest
-open item: Ray's decision on the three misplaced source files listed under
-"Incremental inversion".
+The incremental inversion is complete; no next step is committed. The three
+misplaced source files listed under "Incremental inversion" are kept for now
+by Ray's decision.
 
 Parked MCP follow-up: review the completed isolated MCP slice and its final
 handoff. The smallest optional follow-up is a separately authorized live-read feasibility test that
