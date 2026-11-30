@@ -98,7 +98,7 @@ rules enforcement. Current facts are in `implementation-notes.md`.
    and `StorageException`/`StorageConflictException`; SQLite implements them,
    and connection ownership and repository construction live together.
 2. The A2A/Quarkus experiment became the `:experiment` Gradle subproject
-   (`a089e21`), so core carries none of its framework dependencies. Core stayed
+   (`1768acb`, `1a2a241`, `f20eff1`), so core carries none of its framework dependencies. Core stayed
    the root project to limit Gradle+Eclipse friction; Ray does not oppose a
    multi-project split as such. Detail:
    `handoffs/chatmap-experiment-subproject-split-handoff-2026-11-26.md`.
