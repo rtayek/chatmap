@@ -24,12 +24,18 @@ worker-lifecycle ledger for audit. Brief:
 `ledgerAudit` verify/export, and `verify-ledger-export.sh` are implemented and
 tested. A copy of the live ledger (12 rows, all backfilled) verified in both
 the app and the script. The live home itself is untouched until ChatMap next
-opens it.
+opens it; that open migrates and backfills the live database. Back it up first
+with SQLite online backup or `VACUUM INTO`, not a plain file copy.
 
 Open, the one remaining done-when criterion: record a genuine worker run
 through ChatMap, export it, and have someone other than its author run
 `verify-ledger-export.sh` on the export. Until then, do not claim
 auditability. Backfilled entries do not count as a genuine recorded run.
+
+Open question for Ray: the chain covers only the worker-lifecycle tables. The
+original 2026-09-01 concept hashed every prompt and response into one
+verifiable timeline; whether chats and messages should join the chain is
+undecided.
 
 ## Architecture checkpoint (2026-11-28)
 
@@ -164,8 +170,10 @@ and skills will probably belong in `dotmdfiles` once their form is established.
 
 ## Next Action
 
-No next step is committed; broad restructuring is paused (see Architecture
-checkpoint).
+Complete the ledger-audit done-when criterion (see Ledger audit): back up the
+live home, record a genuine worker run, export it, and have someone other than
+its author verify the export. Broad restructuring remains paused (see
+Architecture checkpoint).
 
 Parked MCP follow-up: review the completed isolated MCP slice and its final
 handoff. The smallest optional follow-up is a separately authorized live-read feasibility test that
