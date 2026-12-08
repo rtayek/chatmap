@@ -11,6 +11,7 @@ plugins {
     pmd
     id("com.github.spotbugs") version "6.5.10"
     jacoco
+    id("com.gradleup.shadow") version "9.5.1"
 }
 
 java {
@@ -67,6 +68,17 @@ application {
 
 tasks.named<JavaExec>("run") {
     workingDir = layout.projectDirectory.asFile
+}
+
+// Fat jar: all classes plus dependencies in build/libs/chatmap-all.jar.
+// Main-Class comes from application.mainClass. Run a CLI with:
+//   java -cp build/libs/chatmap-all.jar chatmap.presentation.cli.<SomeCli>
+tasks.shadowJar {
+    archiveClassifier.set("all")
+    mergeServiceFiles()
+    manifest {
+        attributes("Enable-Native-Access" to "ALL-UNNAMED")
+    }
 }
 
 tasks.register<JavaExec>("consolidateChats") {
