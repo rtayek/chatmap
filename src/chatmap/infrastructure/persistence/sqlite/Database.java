@@ -10,6 +10,7 @@ import java.sql.DriverManager;
 import java.sql.SQLException;
 import java.sql.Savepoint;
 import java.sql.Statement;
+import java.time.Clock;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -266,6 +267,7 @@ public final class Database {
                 st.execute("CREATE INDEX IF NOT EXISTS promptRoutesProjectConversationIndex "
                         + "ON promptRoutes(workingProjectId, conversationId, id)");
                 createWorkerLifecycleTables(st);
+                LedgerJournal.createTable(st);
                 st.execute("CREATE UNIQUE INDEX IF NOT EXISTS chatsExternalIdentityIndex "
                         + "ON chats(source, externalConversationId) WHERE externalConversationId IS NOT NULL");
                 st.execute("DROP INDEX IF EXISTS chatsPromptSessionIndex");
@@ -310,6 +312,7 @@ public final class Database {
                 st.execute("CREATE UNIQUE INDEX IF NOT EXISTS projectsLocalPathIndex "
                         + "ON projects(localPath) WHERE localPath IS NOT NULL");
             }
+            LedgerJournal.backfillIfEmpty(conn, Clock.systemUTC());
 
     }
 

@@ -106,6 +106,41 @@ repository on branch `archive/llm-relay`. It demonstrated deterministic
 delegation, validation, escalation, and artifact preservation without creating
 a permanent ChatMap subsystem.
 
+## Ledger Audit
+
+Every worker-lifecycle write appends one entry to the `ledgerJournal` in the
+same transaction as the row it attests. Each entry holds the canonical row
+after the write and the SHA-256 of its own content linked to the previous
+entry's hash. The journal is append-only; SQLite triggers reject UPDATE and
+DELETE.
+
+Verification has two parts: the chain must link and hash correctly, and every
+current lifecycle row must equal its latest journal entry, with no unjournaled
+or missing rows. The export is deterministic: the same journal always produces
+the same bytes. An auditor can check it with standard Unix tools alone, without
+ChatMap.
+
+The chain is tamper-evident, not tamper-proof. Someone with write access to the
+database file can rebuild the entire chain consistently. Detecting that
+requires a head hash recorded outside the database, such as one sent to the
+auditor or committed elsewhere. Rows that existed before the journal are
+backfilled once and marked `backfilled`: they are attested as of the migration,
+not as of when they were recorded.
+
+Auditability is not claimed until a genuine recorded worker run passes
+verification and someone other than its author has checked its export.
+
+### Accepted limitations (Ray, 2026-12-07)
+
+* Gemini Takeout identity: one real 16-turn conversation is validated;
+  filename stability across separate exports or accounts is not established,
+  and direct ZIP input is unsupported. Reopen when a second export is
+  available for comparison.
+* Caller-chain escalation: `workerAssignments.predecessorSessionId` means both
+  caller and predecessor, cannot represent fan-in, and resolution provenance
+  is not modeled, so escalation is not queryable. Deferred until after the
+  ledger audit work; changing it is an architectural decision.
+
 ## MVP Scope
 
 The MVP supports:

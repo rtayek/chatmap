@@ -59,11 +59,30 @@ in the same chat. Empty conversations are skipped. Matching does not deduplicate
 against Gemini web or CLI sources. Filename stability across separate exports
 or accounts has not been established; validation used one real conversation
 with 16 turns. Use separate ChatMap homes for exports from different accounts.
+This is an accepted limitation (2026-12-07) until a second export is available
+to compare.
 
 Titles, source timestamps, and raw turn JSON (including citations) are retained.
 Response text parts are joined with blank lines. Existing import behavior
 compares message roles and text: citation-only or message-timestamp-only changes
 do not replace stored message payloads.
+
+## Ledger Audit
+
+Every worker-lifecycle write is recorded in a hash-chained, append-only
+journal. Verify it, or export it for someone who does not run ChatMap:
+
+```sh
+./gradlew ledgerAudit -Phome=<dir>
+./gradlew ledgerAudit -Phome=<dir> -Pexport=ledger-export.tsv
+sh verify-ledger-export.sh ledger-export.tsv
+```
+
+`ledgerAudit` exits 1 when the chain is broken or a lifecycle row disagrees
+with the journal. The script needs only `sh`, `sha256sum` (or `shasum`),
+`cut`, and `awk`, and prints the head hash. Compare that hash with one
+recorded outside the database: a chain rewritten in full is consistent, so
+only an external head hash detects it.
 
 ## Bounded A2A Experiment
 

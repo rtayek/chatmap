@@ -215,3 +215,23 @@ CREATE TRIGGER IF NOT EXISTS messagesAfterUpdate AFTER UPDATE OF text ON message
     INSERT INTO messageFts(messageFts, rowid, text) VALUES ('delete', old.id, old.text);
     INSERT INTO messageFts(rowid, text) VALUES (new.id, new.text);
 END;
+
+CREATE TABLE IF NOT EXISTS ledgerJournal (
+    sequence INTEGER PRIMARY KEY,
+    recordedAt TEXT NOT NULL,
+    origin TEXT NOT NULL CHECK (origin IN ('recorded', 'backfilled')),
+    entity TEXT NOT NULL,
+    entityId INTEGER NOT NULL,
+    operation TEXT NOT NULL CHECK (operation IN ('insert', 'update')),
+    previousHash TEXT NOT NULL UNIQUE,
+    payload TEXT NOT NULL,
+    entryHash TEXT NOT NULL UNIQUE
+);
+
+CREATE TRIGGER IF NOT EXISTS ledgerJournalNoUpdate BEFORE UPDATE ON ledgerJournal BEGIN
+    SELECT RAISE(ABORT, 'ledgerJournal is append-only');
+END;
+
+CREATE TRIGGER IF NOT EXISTS ledgerJournalNoDelete BEFORE DELETE ON ledgerJournal BEGIN
+    SELECT RAISE(ABORT, 'ledgerJournal is append-only');
+END;

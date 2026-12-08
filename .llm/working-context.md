@@ -6,7 +6,7 @@ provenance: git-history
 ---
 # ChatMap Working Context
 
-**Updated:** 2026-11-28
+**Updated:** 2026-12-07
 **Authority:** current operational state; update or replace this file as work changes
 
 ## Purpose
@@ -15,6 +15,21 @@ ChatMap imports, preserves, searches, organizes, and exports conversations. Its
 long-term purpose is to produce durable semantic knowledge from those
 conversations and keep that knowledge current while retaining provenance and
 history.
+
+## Ledger audit (2026-12-07)
+
+Ray's decision: keep ChatMap, keep semantic extraction parked, and harden the
+worker-lifecycle ledger for audit. Brief:
+`handoffs/chatmap-ledger-audit-Handoff.md`. The hash-chained `ledgerJournal`,
+`ledgerAudit` verify/export, and `verify-ledger-export.sh` are implemented and
+tested. A copy of the live ledger (12 rows, all backfilled) verified in both
+the app and the script. The live home itself is untouched until ChatMap next
+opens it.
+
+Open, the one remaining done-when criterion: record a genuine worker run
+through ChatMap, export it, and have someone other than its author run
+`verify-ledger-export.sh` on the export. Until then, do not claim
+auditability. Backfilled entries do not count as a genuine recorded run.
 
 ## Architecture checkpoint (2026-11-28)
 
@@ -100,7 +115,9 @@ and skills will probably belong in `dotmdfiles` once their form is established.
    conservative permissions in disposable worktrees, and assess its Business
    Source License, dependency footprint, failure normalization, session
    portability, and trajectory mapping. Recommended investigation only.
-3. Caller-chain escalation model. VERIFIED 2026-09-13, no schema change made.
+3. Caller-chain escalation model. ACCEPTED LIMITATION (Ray, 2026-12-07),
+   deferred until after the ledger audit work; see `design.md`, Ledger Audit.
+   VERIFIED 2026-09-13, no schema change made.
    Findings: (a) caller identity is recorded only via the single
    `workerAssignments.predecessorSessionId` edge plus free-text
    `workerSessions.workerIdentity`; that edge is overloaded (both "who called

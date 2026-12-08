@@ -28,6 +28,7 @@ import chatmap.application.port.persistence.WorkerLifecycleStore;
 import chatmap.application.service.ConversationInventoryService;
 import chatmap.application.service.ExportService;
 import chatmap.application.service.ImportService;
+import chatmap.application.service.LedgerAuditService;
 import chatmap.application.service.GeminiTakeoutImportService;
 import chatmap.application.service.LiveChatFetchService;
 import chatmap.application.service.ProjectService;
@@ -74,7 +75,8 @@ public record ServiceGraph(
         TagService tagService,
         PromptService promptService,
         PromptRouterService promptRouterService,
-        WorkerLifecycleService workerLifecycleService) implements AutoCloseable {
+        WorkerLifecycleService workerLifecycleService,
+        LedgerAuditService ledgerAuditService) implements AutoCloseable {
 
     /**
      * Optional outside-world capabilities. Core import/search/export can run with
@@ -155,7 +157,7 @@ public record ServiceGraph(
                 summaries, search, importService, archiveImportService, geminiTakeoutImportService, conversationInventoryService,
                 summaryService, liveChatFetchService,
                 exportService, searchService, projectService, tagService, promptService, promptRouterService,
-                workerLifecycleService);
+                workerLifecycleService, new LedgerAuditService(persistence.ledgerAudit()));
     }
 
     /** Closes the underlying storage resources. */

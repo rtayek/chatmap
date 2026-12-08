@@ -232,6 +232,29 @@ tasks.register<JavaExec>("workerLifecycleRecord") {
     args = cliArgs
 }
 
+tasks.register<JavaExec>("ledgerAudit") {
+    group = "verification"
+    description = "Verifies the hash-chained worker ledger, or exports it. " +
+        "Usage: [-Phome=<dir>] [-Pexport=<new-file>]"
+    mainClass.set("chatmap.presentation.cli.LedgerAuditCli")
+    classpath = sourceSets["main"].runtimeClasspath
+    workingDir = layout.projectDirectory.asFile
+    jvmArgs("--enable-native-access=ALL-UNNAMED")
+
+    val cliArgs = mutableListOf<String>()
+    if (project.hasProperty("home")) {
+        cliArgs.add("--home")
+        cliArgs.add(project.property("home").toString())
+    }
+    if (project.hasProperty("export")) {
+        cliArgs.add("export")
+        cliArgs.add(project.property("export").toString())
+    } else {
+        cliArgs.add("verify")
+    }
+    args = cliArgs
+}
+
 tasks.register<JavaExec>("workerLifecycleSoakTest") {
     group = "verification"
     description = "Executes the 1,000-cycle WorkerLifecycle soak harness."

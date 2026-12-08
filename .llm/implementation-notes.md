@@ -108,6 +108,31 @@ connection lock.
 
 `messageFts` is an external-content FTS5 table synchronized by triggers in `schema.sql`.
 
+`ledgerJournal` is the hash-chained journal of worker-lifecycle writes (see
+`design.md`, Ledger Audit). `WorkerLifecycleRepository` appends through
+`LedgerJournal` inside a `TransactionRunner` unit, so a row write and its entry
+commit or roll back together. The payload is the row as canonical JSON:
+columns in declared order, with integers as numbers, text as strings, and
+nulls as null. Sequence is assigned explicitly; `previousHash` is UNIQUE, so a
+concurrent fork fails instead of branching. The migration backfills
+pre-existing rows when the journal is empty.
+
+`chatmap.domain.LedgerEntry` defines the export line and hash, and `LedgerChain`
+checks the links. `LedgerAuditService` adds the row-agreement check and the
+export. Commands:
+
+```text
+gradlew.bat ledgerAudit [-Phome=<dir>]                      verify; exit 1 on problems
+gradlew.bat ledgerAudit [-Phome=<dir>] -Pexport=<new-file>  export, then verify
+sh verify-ledger-export.sh <export-file>                    standalone check
+```
+
+The export's first line is `# chatmap ledger export v1`. Each following line has
+nine tab-separated fields: sequence, recordedAt, origin, entity, entityId,
+operation, previousHash, Base64 payload, entryHash. The entryHash is the SHA-256
+of the line's bytes before its final tab. The export is LF-only, and the script
+rejects carriage returns.
+
 ## Current Implementation
 
 ```text

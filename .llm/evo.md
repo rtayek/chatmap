@@ -61,6 +61,14 @@ of a SQL NULL root predecessor across readback plus an explicit failure report
 carrying reason and partial work, now used by the A2A recorder (commit
 `c68d433`, 2026-09-11).
 
+Ledger audit hardening (2026-12-07, from `handoffs/chatmap-ledger-audit-Handoff.md`):
+the hash chain mapped in the Sep 14 OpenWorker evaluation existed only on paper.
+It is now implemented as `ledgerJournal`, with in-app verification
+(`ledgerAudit`), a deterministic export, and a standalone shell verifier.
+Pre-existing rows are backfilled and marked. Ray accepted the Gemini Takeout
+identity gap and the caller-chain escalation gap as written limitations (see
+`design.md`, Ledger Audit).
+
 ## Bounded A2A Adapter
 
 A bounded A2A experiment proved Agent Card discovery, task states, same-task

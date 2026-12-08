@@ -15,6 +15,8 @@ public interface Persistence extends AutoCloseable {
 
     WorkerLifecycleStore workerLifecycle();
 
+    LedgerAuditStore ledgerAudit();
+
     TagStore tags();
 
     SummaryStore summaries();

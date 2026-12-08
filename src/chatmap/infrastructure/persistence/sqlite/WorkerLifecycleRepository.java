@@ -5,11 +5,14 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.time.Clock;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 
 import chatmap.application.port.persistence.WorkerLifecycleStore;
+import chatmap.domain.LedgerEntry;
 import chatmap.domain.WorkerArtifact;
 import chatmap.domain.WorkerAssignment;
 import chatmap.domain.WorkerLifecycleEvent;
@@ -17,12 +20,23 @@ import chatmap.domain.WorkerLifecycleState;
 import chatmap.domain.WorkerSemanticHandoff;
 import chatmap.domain.WorkerSession;
 
-/** SQLite persistence for worker lifecycle continuity records. */
+/**
+ * SQLite persistence for worker lifecycle continuity records. Every write appends a
+ * hash-linked {@code ledgerJournal} entry in the same transaction as the row it attests.
+ */
 public final class WorkerLifecycleRepository implements WorkerLifecycleStore {
     private final Connection conn;
+    private final Clock clock;
+    private final TransactionRunner transactions;
 
     public WorkerLifecycleRepository(Connection conn) {
-        this.conn = conn;
+        this(conn, Clock.systemUTC());
+    }
+
+    public WorkerLifecycleRepository(Connection conn, Clock clock) {
+        this.conn = Objects.requireNonNull(conn, "conn");
+        this.clock = Objects.requireNonNull(clock, "clock");
+        this.transactions = new TransactionRunner(conn);
     }
 
     private <T> T locked(SqliteStorage.SqlWork<T> work) {
@@ -33,9 +47,17 @@ public final class WorkerLifecycleRepository implements WorkerLifecycleStore {
         });
     }
 
+    private <T> T journaled(SqliteStorage.SqlWork<T> work) {
+        return transactions.inTransaction(() -> SqliteStorage.call(work));
+    }
+
+    private void journal(String table, long id, String operation) throws SQLException {
+        LedgerJournal.append(conn, clock, LedgerEntry.recorded, table, id, operation);
+    }
+
     @Override
     public WorkerAssignment insertAssignment(WorkerAssignment assignment) {
-        return locked(() -> {
+        return journaled(() -> {
             String sql = "INSERT INTO workerAssignments (predecessorSessionId, task, contextAndFiles, "
                     + "availableTools, constraintsAndPermissions, definitionOfDone, escalationBehavior, createdAt) "
                     + "VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
@@ -49,14 +71,16 @@ public final class WorkerLifecycleRepository implements WorkerLifecycleStore {
                 ps.setString(7, assignment.escalationBehavior());
                 ps.setString(8, assignment.createdAt());
                 ps.executeUpdate();
-                return withId(assignment, generatedId(ps));
+                long id = generatedId(ps);
+                journal("workerAssignments", id, LedgerEntry.insert);
+                return withId(assignment, id);
             }
         });
     }
 
     @Override
     public WorkerSession insertSession(WorkerSession session) {
-        return locked(() -> {
+        return journaled(() -> {
             String sql = "INSERT INTO workerSessions (assignmentId, workerIdentity, lifecycleState, "
                     + "createdAt, updatedAt) VALUES (?, ?, ?, ?, ?)";
             try (PreparedStatement ps = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
@@ -66,14 +90,16 @@ public final class WorkerLifecycleRepository implements WorkerLifecycleStore {
                 ps.setString(4, session.createdAt());
                 ps.setString(5, session.updatedAt());
                 ps.executeUpdate();
-                return withId(session, generatedId(ps));
+                long id = generatedId(ps);
+                journal("workerSessions", id, LedgerEntry.insert);
+                return withId(session, id);
             }
         });
     }
 
     @Override
     public WorkerLifecycleEvent insertEvent(WorkerLifecycleEvent event) {
-        return locked(() -> {
+        return journaled(() -> {
             String sql = "INSERT INTO workerLifecycleEvents (sessionId, fromState, toState, question, "
                     + "reason, partialWork, createdAt) VALUES (?, ?, ?, ?, ?, ?, ?)";
             try (PreparedStatement ps = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
@@ -85,28 +111,33 @@ public final class WorkerLifecycleRepository implements WorkerLifecycleStore {
                 ps.setString(6, event.partialWork());
                 ps.setString(7, event.createdAt());
                 ps.executeUpdate();
-                return withId(event, generatedId(ps));
+                long id = generatedId(ps);
+                journal("workerLifecycleEvents", id, LedgerEntry.insert);
+                return withId(event, id);
             }
         });
     }
 
     @Override
     public WorkerSession updateSessionState(long sessionId, WorkerLifecycleState state, String updatedAt) {
-        return locked(() -> {
+        return journaled(() -> {
             try (PreparedStatement ps = conn.prepareStatement(
                     "UPDATE workerSessions SET lifecycleState = ?, updatedAt = ? WHERE id = ?")) {
                 ps.setString(1, state.name());
                 ps.setString(2, updatedAt);
                 ps.setLong(3, sessionId);
-                ps.executeUpdate();
+                if (ps.executeUpdate() == 0) {
+                    throw new SQLException("Unknown worker session: " + sessionId);
+                }
             }
+            journal("workerSessions", sessionId, LedgerEntry.update);
             return findSession(sessionId).orElseThrow(() -> new SQLException("Unknown worker session: " + sessionId));
         });
     }
 
     @Override
     public WorkerArtifact insertArtifact(WorkerArtifact artifact) {
-        return locked(() -> {
+        return journaled(() -> {
             String sql = "INSERT INTO workerArtifacts (sessionId, label, location, description, createdAt) "
                     + "VALUES (?, ?, ?, ?, ?)";
             try (PreparedStatement ps = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
@@ -116,14 +147,16 @@ public final class WorkerLifecycleRepository implements WorkerLifecycleStore {
                 ps.setString(4, artifact.description());
                 ps.setString(5, artifact.createdAt());
                 ps.executeUpdate();
-                return withId(artifact, generatedId(ps));
+                long id = generatedId(ps);
+                journal("workerArtifacts", id, LedgerEntry.insert);
+                return withId(artifact, id);
             }
         });
     }
 
     @Override
     public WorkerSemanticHandoff insertHandoff(WorkerSemanticHandoff handoff) {
-        return locked(() -> {
+        return journaled(() -> {
             String sql = "INSERT INTO workerSemanticHandoffs (sessionId, workCompleted, decisionsAndReasons, "
                     + "artifactsAndLocations, unresolvedProblems, requiredUserDecisions, recommendedNextAction, "
                     + "successorTask, successorContextAndFiles, successorAvailableTools, "
@@ -145,7 +178,9 @@ public final class WorkerLifecycleRepository implements WorkerLifecycleStore {
                 ps.setString(13, handoff.successorEscalationBehavior());
                 ps.setString(14, handoff.createdAt());
                 ps.executeUpdate();
-                return withId(handoff, generatedId(ps));
+                long id = generatedId(ps);
+                journal("workerSemanticHandoffs", id, LedgerEntry.insert);
+                return withId(handoff, id);
             }
         });
     }

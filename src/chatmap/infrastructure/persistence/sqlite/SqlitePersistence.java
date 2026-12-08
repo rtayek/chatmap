@@ -7,6 +7,7 @@ import java.nio.file.Path;
 import java.util.Objects;
 
 import chatmap.application.port.persistence.ChatStore;
+import chatmap.application.port.persistence.LedgerAuditStore;
 import chatmap.application.port.persistence.MessageStore;
 import chatmap.application.port.persistence.Persistence;
 import chatmap.application.port.persistence.ProjectStore;
@@ -46,6 +47,7 @@ public final class SqlitePersistence implements Persistence {
         relatedProjects = new RelatedProjectRepository(connection);
         promptRoutes = new PromptRouteRepository(connection);
         workerLifecycle = new WorkerLifecycleRepository(connection);
+        ledgerAudit = new LedgerAuditRepository(connection);
         tags = new TagRepository(connection);
         summaries = new SummaryRepository(connection);
         search = new SearchRepository(connection);
@@ -79,6 +81,11 @@ public final class SqlitePersistence implements Persistence {
     @Override
     public WorkerLifecycleStore workerLifecycle() {
         return workerLifecycle;
+    }
+
+    @Override
+    public LedgerAuditStore ledgerAudit() {
+        return ledgerAudit;
     }
 
     @Override
@@ -118,6 +125,7 @@ public final class SqlitePersistence implements Persistence {
     private final RelatedProjectStore relatedProjects;
     private final PromptRouteStore promptRoutes;
     private final WorkerLifecycleStore workerLifecycle;
+    private final LedgerAuditStore ledgerAudit;
     private final TagStore tags;
     private final SummaryStore summaries;
     private final SearchStore search;
