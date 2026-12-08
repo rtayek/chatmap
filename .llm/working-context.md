@@ -27,10 +27,10 @@ the app and the script. The live home itself is untouched until ChatMap next
 opens it; that open migrates and backfills the live database. Back it up first
 with SQLite online backup or `VACUUM INTO`, not a plain file copy.
 
-Open, the one remaining done-when criterion: record a genuine worker run
-through ChatMap, export it, and have someone other than its author run
-`verify-ledger-export.sh` on the export. Until then, do not claim
-auditability. Backfilled entries do not count as a genuine recorded run.
+Done when met 2026-12-08: a genuine recorded run (isolated home, 44 entries)
+passed verification, and Ray verified its export independently. Receipt:
+`handoffs/2026-12-08-CM-ledger-genuine-run-receipt-handoff.md`. Artifact
+contents are not hashed in the ledger; see the receipt for report hashes.
 
 Open question for Ray: the chain covers only the worker-lifecycle tables. The
 original 2026-09-01 concept hashed every prompt and response into one
@@ -114,6 +114,6 @@ Stable definitions and skills probably belong in `dotmdfiles`.
 
 ## Next Action
 
-Complete the ledger-audit done-when criterion (see Ledger audit): back up the
-live home, record a genuine worker run, export it, and have someone other than
-its author verify the export. Broad restructuring remains paused.
+Ledger-audit done-when criteria are met. Review the run's remaining findings
+(see the receipt) before choosing further ledger work. Broad restructuring
+remains paused.
