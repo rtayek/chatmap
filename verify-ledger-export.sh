@@ -35,7 +35,7 @@ tail -n +2 "$exportFile" | {
     expected=1
     entries=0
     problems=0
-    while IFS= read -r line; do
+    while IFS= read -r line || [ -n "$line" ]; do
         entries=$((entries + 1))
         case $line in
             *"$cr"*)

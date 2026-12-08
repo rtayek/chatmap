@@ -60,6 +60,19 @@ class LedgerExportScriptTest {
         assertTrue(failed.output().contains("carriage return"), failed.output());
     }
 
+    @Test
+    void standaloneScriptCountsFinalLineWithoutTrailingNewline() throws Exception {
+        assumeTrue(shellAvailable(), "sh with sha256sum or shasum is not on PATH");
+        String export = exportOfRecordedRun();
+        Path unterminated = write("unterminated.tsv", export.substring(0, export.length() - 1));
+
+        Result terminated = runScript(write("terminated.tsv", export));
+        Result result = runScript(unterminated);
+
+        assertEquals(0, result.status(), result.output());
+        assertEquals(terminated.output(), result.output());
+    }
+
     private static String exportOfRecordedRun() throws Exception {
         try (Connection conn = new Database("jdbc:sqlite::memory:").openAndInitialize()) {
             Clock clock = Clock.fixed(Instant.parse("2026-12-07T12:00:00Z"), ZoneOffset.UTC);
