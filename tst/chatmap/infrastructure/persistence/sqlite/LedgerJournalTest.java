@@ -1,6 +1,7 @@
 package chatmap.infrastructure.persistence.sqlite;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -116,6 +117,7 @@ class LedgerJournalTest {
     void migrationBackfillsPreexistingRowsOnceAndMarksThem() throws Exception {
         String url = "jdbc:sqlite:" + tempDir.resolve("chatmap.db");
         try (Connection conn = new Database(url).openAndInitialize(); Statement st = conn.createStatement()) {
+            st.execute("DROP TABLE ledgerJournal");
             st.execute("INSERT INTO workerAssignments (task, contextAndFiles, availableTools, "
                     + "constraintsAndPermissions, definitionOfDone, escalationBehavior, createdAt) "
                     + "VALUES ('Old task', 'f', 't', 'c', 'd', 'e', '2026-09-01T00:00:00Z')");
@@ -134,6 +136,51 @@ class LedgerJournalTest {
 
         try (Connection conn = new Database(url).openAndInitialize()) {
             assertEquals(2, new LedgerAuditRepository(conn).journal().size());
+        }
+    }
+
+    @Test
+    void rowsWrittenAroundTheRepositoryAfterTheJournalExistsAreNotBackfilled() throws Exception {
+        String url = "jdbc:sqlite:" + tempDir.resolve("chatmap.db");
+        try (Connection conn = new Database(url).openAndInitialize(); Statement st = conn.createStatement()) {
+            st.execute("INSERT INTO workerAssignments (task, contextAndFiles, availableTools, "
+                    + "constraintsAndPermissions, definitionOfDone, escalationBehavior, createdAt) "
+                    + "VALUES ('Forged task', 'f', 't', 'c', 'd', 'e', '2026-12-08T00:00:00Z')");
+        }
+
+        try (Connection conn = new Database(url).openAndInitialize()) {
+            LedgerAuditRepository ledger = new LedgerAuditRepository(conn);
+            assertEquals(List.of(), ledger.journal());
+            assertEquals(1, ledger.currentPayloads().size());
+        }
+    }
+
+    @Test
+    void journalRejectsASecondEntryClaimingTheSamePreviousHash() throws Exception {
+        try (Connection conn = new Database("jdbc:sqlite::memory:").openAndInitialize();
+                Statement st = conn.createStatement()) {
+            recordOneRun(new WorkerLifecycleRepository(conn, fixedClock()));
+
+            SQLException fork = assertThrows(SQLException.class, () -> st.execute(
+                    "INSERT INTO ledgerJournal (sequence, recordedAt, origin, entity, entityId, operation, "
+                            + "previousHash, payload, entryHash) VALUES (99, '2026-12-08T00:00:00Z', 'recorded', "
+                            + "'workerSessions', 1, 'update', '" + LedgerChain.genesisHash + "', '{}', 'fork')"));
+            assertTrue(fork.getMessage().contains("UNIQUE"), fork.getMessage());
+            assertEquals(6, new LedgerAuditRepository(conn).journal().size());
+        }
+    }
+
+    @Test
+    void ledgerCodeLeavesTheCallersConnectionOpen() throws Exception {
+        try (Connection conn = new Database("jdbc:sqlite::memory:").openAndInitialize()) {
+            recordOneRun(new WorkerLifecycleRepository(conn, fixedClock()));
+            LedgerAuditRepository ledger = new LedgerAuditRepository(conn);
+            ledger.journal();
+            ledger.currentPayloads();
+            Database.applyMigrations(conn);
+
+            assertFalse(conn.isClosed());
+            assertEquals(6, ledger.journal().size());
         }
     }
 

@@ -117,15 +117,25 @@ DELETE.
 Verification has two parts: the chain must link and hash correctly, and every
 current lifecycle row must equal its latest journal entry, with no unjournaled
 or missing rows. The export is deterministic: the same journal always produces
-the same bytes. An auditor can check it with standard Unix tools alone, without
-ChatMap.
+the same bytes. An auditor can check the chain with standard Unix tools alone,
+without ChatMap. The export holds journal entries, not current rows, so row
+agreement can be checked only by the app against the database.
+
+Deletes are not journaled. No code deletes lifecycle rows; foreign-key
+cascades could, and verification would then report the missing rows.
+
+Artifact rows record a location and description, not the artifact's content,
+so the ledger alone cannot show that an artifact file changed after recording.
+The recorded-run harness puts `sha256=<hex>` at the start of each artifact
+description, which brings the content hash into the chain.
 
 The chain is tamper-evident, not tamper-proof. Someone with write access to the
 database file can rebuild the entire chain consistently. Detecting that
 requires a head hash recorded outside the database, such as one sent to the
 auditor or committed elsewhere. Rows that existed before the journal are
-backfilled once and marked `backfilled`: they are attested as of the migration,
-not as of when they were recorded.
+backfilled once, by the migration that creates the journal, and marked
+`backfilled`: they are attested as of the migration, not as of when they were
+recorded.
 
 Auditability is not claimed until a genuine recorded worker run passes
 verification and someone other than its author has checked its export.

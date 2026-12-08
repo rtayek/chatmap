@@ -236,6 +236,7 @@ public final class Database {
             addColumnIfMissing(conn, "projects", "remoteUrl", "TEXT");
             backfillProjectPaths(conn);
 
+            boolean ledgerJournalCreated;
             try (Statement st = conn.createStatement()) {
                 st.execute("CREATE TABLE IF NOT EXISTS chatRelatedProjects ("
                         + "chatId INTEGER NOT NULL REFERENCES chats(id) ON DELETE CASCADE, "
@@ -267,7 +268,7 @@ public final class Database {
                 st.execute("CREATE INDEX IF NOT EXISTS promptRoutesProjectConversationIndex "
                         + "ON promptRoutes(workingProjectId, conversationId, id)");
                 createWorkerLifecycleTables(st);
-                LedgerJournal.createTable(st);
+                ledgerJournalCreated = LedgerJournal.createTable(st);
                 st.execute("CREATE UNIQUE INDEX IF NOT EXISTS chatsExternalIdentityIndex "
                         + "ON chats(source, externalConversationId) WHERE externalConversationId IS NOT NULL");
                 st.execute("DROP INDEX IF EXISTS chatsPromptSessionIndex");
@@ -312,7 +313,9 @@ public final class Database {
                 st.execute("CREATE UNIQUE INDEX IF NOT EXISTS projectsLocalPathIndex "
                         + "ON projects(localPath) WHERE localPath IS NOT NULL");
             }
-            LedgerJournal.backfillIfEmpty(conn, Clock.systemUTC());
+            if (ledgerJournalCreated) {
+                LedgerJournal.backfill(conn, Clock.systemUTC());
+            }
 
     }
 

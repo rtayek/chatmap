@@ -26,7 +26,12 @@ final class LedgerJournal {
     private LedgerJournal() {
     }
 
-    static void createTable(Statement st) throws SQLException {
+    static boolean createTable(Statement st) throws SQLException {
+        boolean existed;
+        try (ResultSet rs = st.executeQuery(
+                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'ledgerJournal'")) {
+            existed = rs.next();
+        }
         st.execute("CREATE TABLE IF NOT EXISTS ledgerJournal ("
                 + "sequence INTEGER PRIMARY KEY, "
                 + "recordedAt TEXT NOT NULL, "
@@ -41,6 +46,7 @@ final class LedgerJournal {
                 + "BEGIN SELECT RAISE(ABORT, 'ledgerJournal is append-only'); END");
         st.execute("CREATE TRIGGER IF NOT EXISTS ledgerJournalNoDelete BEFORE DELETE ON ledgerJournal "
                 + "BEGIN SELECT RAISE(ABORT, 'ledgerJournal is append-only'); END");
+        return !existed;
     }
 
     static void append(Connection conn, Clock clock, String origin, String table, long id, String operation)
@@ -102,13 +108,7 @@ final class LedgerJournal {
         return payloads;
     }
 
-    static void backfillIfEmpty(Connection conn, Clock clock) throws SQLException {
-        try (Statement st = conn.createStatement();
-                ResultSet rs = st.executeQuery("SELECT COUNT(*) FROM ledgerJournal")) {
-            if (rs.next() && rs.getLong(1) > 0) {
-                return;
-            }
-        }
+    static void backfill(Connection conn, Clock clock) throws SQLException {
         for (LedgerRecordKey key : currentPayloads(conn).keySet()) {
             append(conn, clock, LedgerEntry.backfilled, key.entity(), key.entityId(), LedgerEntry.insert);
         }

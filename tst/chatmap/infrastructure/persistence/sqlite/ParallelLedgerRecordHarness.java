@@ -1,10 +1,14 @@
 package chatmap.infrastructure.persistence.sqlite;
 
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.sql.Connection;
 import java.time.Clock;
+import java.util.HexFormat;
 
 import chatmap.application.service.WorkerLifecycleService;
 import chatmap.application.service.WorkerLifecycleService.FailureReport;
@@ -31,7 +35,7 @@ import chatmap.domain.WorkerSession;
  */
 public final class ParallelLedgerRecordHarness {
 
-    private ParallelLedgerRecordHarness() {
+    ParallelLedgerRecordHarness() {
     }
 
     public static void main(String[] args) {
@@ -69,14 +73,18 @@ public final class ParallelLedgerRecordHarness {
         }
     }
 
-    private void run(Path home, Path reports, String started, String revision, int failedWorker) throws Exception {
+    void run(Path home, Path reports, String started, String revision, int failedWorker) throws Exception {
         Path worker1 = requireReport(reports, "worker-1.md");
         Path worker2 = requireReport(reports, "worker-2.md");
         Path worker3 = requireReport(reports, "worker-3.md");
         Path synthesis = requireReport(reports, "synthesis.md");
 
-        Files.createDirectories(home);
         Path database = home.resolve("chatmap.db");
+        if (Files.exists(database)) {
+            throw new IllegalArgumentException("Home already has a database: " + database.toAbsolutePath()
+                    + "; record each run into a fresh, isolated home");
+        }
+        Files.createDirectories(home);
 
         long coordinatorSessionId;
         try (Connection connection = new Database("jdbc:sqlite:" + database).openAndInitialize()) {
@@ -133,7 +141,7 @@ public final class ParallelLedgerRecordHarness {
                     "coordinator-synthesis:claude-opus");
             service.transition(synthesisSession.id(), WorkerLifecycleState.WORKING);
             service.addArtifact(synthesisSession.id(), "synthesis-report", synthesis.toAbsolutePath().toString(),
-                    firstLine(synthesis));
+                    artifactDescription(synthesis));
             service.transition(synthesisSession.id(), WorkerLifecycleState.COMPLETED);
             String completedWork = failedWorker == 0
                     ? "Synthesized three successful workers into one record"
@@ -193,7 +201,7 @@ public final class ParallelLedgerRecordHarness {
             return session.id();
         }
         service.addArtifact(session.id(), "worker-" + index + "-report", report.toAbsolutePath().toString(),
-                firstLine(report));
+                artifactDescription(report));
         service.transition(session.id(), WorkerLifecycleState.COMPLETED);
         service.storeHandoff(session.id(), new WorkerSemanticHandoffInput(
                 "Completed read-only " + role + " review at pinned commit " + revision,
@@ -258,7 +266,8 @@ public final class ParallelLedgerRecordHarness {
                 }
             } else if (worker.session().lifecycleState() != WorkerLifecycleState.RETIRED
                     || worker.artifacts().size() != 1 || worker.handoff().isEmpty()
-                    || !Files.isRegularFile(reports[index - 1])) {
+                    || !Files.isRegularFile(reports[index - 1])
+                    || !artifactMatches(worker.artifacts().get(0).description(), reports[index - 1])) {
                 throw new IllegalStateException("Successful worker " + index + " evidence is incomplete");
             }
         }
@@ -268,7 +277,8 @@ public final class ParallelLedgerRecordHarness {
                 .orElseThrow(() -> new IllegalStateException("Missing synthesis session"));
         if (synthesisRecord.session().lifecycleState() != WorkerLifecycleState.COMPLETED
                 || synthesisRecord.artifacts().size() != 1 || synthesisRecord.handoff().isEmpty()
-                || !Files.isRegularFile(synthesis)) {
+                || !Files.isRegularFile(synthesis)
+                || !artifactMatches(synthesisRecord.artifacts().get(0).description(), synthesis)) {
             throw new IllegalStateException("Synthesis evidence is incomplete");
         }
         System.out.println();
@@ -297,6 +307,26 @@ public final class ParallelLedgerRecordHarness {
             throw new IllegalArgumentException("Missing required report: " + report.toAbsolutePath());
         }
         return report;
+    }
+
+    static String artifactDescription(Path report) throws IOException {
+        return "sha256=" + sha256(report) + " " + firstLine(report);
+    }
+
+    static boolean artifactMatches(String description, Path report) {
+        try {
+            return description != null && description.startsWith("sha256=" + sha256(report) + " ");
+        } catch (IOException unreadable) {
+            throw new UncheckedIOException(unreadable);
+        }
+    }
+
+    private static String sha256(Path report) throws IOException {
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(Files.readAllBytes(report)));
+        } catch (NoSuchAlgorithmException missing) {
+            throw new IllegalStateException("SHA-256 is unavailable", missing);
+        }
     }
 
     private static String firstLine(Path report) {

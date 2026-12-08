@@ -106,7 +106,8 @@ Stable definitions and skills probably belong in `dotmdfiles`.
 - Handoff-watcher provenance, duplicate detection, queue states, and
   fetch/acknowledgement policy
 - Semantic-preservation tests; worker-lifecycle expansion (mandatory
-  handoffs, multiple sessions per assignment, cross-worker queries)
+  handoffs, multiple sessions per assignment, cross-worker queries; today
+  `chainFrom` shows only the newest session of a retried assignment)
 - A2A beyond the bounded experiment
 - a general scheduler, router, permissions framework, or agent harness
 - full semantic extraction, embeddings, semantic search, broad UI redesign
@@ -114,6 +115,5 @@ Stable definitions and skills probably belong in `dotmdfiles`.
 
 ## Next Action
 
-Ledger-audit done-when criteria are met. Review the run's remaining findings
-(see the receipt) before choosing further ledger work. Broad restructuring
-remains paused.
+Ledger audit is done; the run's findings are resolved or documented in
+design.md. No further work is committed; broad restructuring remains paused.

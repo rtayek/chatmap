@@ -114,8 +114,11 @@ connection lock.
 commit or roll back together. The payload is the row as canonical JSON:
 columns in declared order, with integers as numbers, text as strings, and
 nulls as null. Sequence is assigned explicitly; `previousHash` is UNIQUE, so a
-concurrent fork fails instead of branching. The migration backfills
-pre-existing rows when the journal is empty.
+concurrent fork fails instead of branching. The table is created only by the
+migration, not by `schema.sql`; the migration backfills existing lifecycle rows
+only in the run that creates it. Rows written later without the repository
+stay unjournaled, and verification reports them. Repository and journal code
+never close the caller's connection.
 
 `chatmap.domain.LedgerEntry` defines the export line and hash, and `LedgerChain`
 checks the links. `LedgerAuditService` adds the row-agreement check and the
